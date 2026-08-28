@@ -54,13 +54,12 @@ export function Sidebar({ workspaces, boards }: { workspaces: { id: string; name
                   <span className="text-[13px] font-medium truncate">{ws.name}</span>
                 </div>
                 <div className="mt-2 space-y-1 ml-1">
-                  {boards.map((b) => (
+                  {(() => { const wsBoards = boards.filter((b: any) => (b as any).workspaceId === ws.id && !(b as any).isArchived); return wsBoards.length ? wsBoards.map((b) => (
                     <Link key={b.id} href={`/b/${b.id}`} className={cn("flex items-center gap-2 px-2 py-1.5 rounded-full text-[13px]", pathname === `/b/${b.id}` ? "bg-[#0A0A0A] text-white" : "hover:bg-[#0A0A0A]/5 text-[#0A0A0A]")}>
                       <span className="h-5 w-7 rounded-full bg-[#0A0A0A] shrink-0 bg-cover bg-center border border-black/10" style={b.imageThumbUrl ? { backgroundImage: `url(${b.imageThumbUrl})` } : {}} />
                       <span className="truncate">{b.title}</span>
                     </Link>
-                  ))}
-                  {boards.length === 0 && <p className="text-[12px] text-[#8A8A8A] px-2 py-1">Belum ada board</p>}
+                  )) : <p className="text-[12px] text-[#8A8A8A] px-2 py-1">Belum ada board</p>; })()}
                 </div>
               </div>
             ))}

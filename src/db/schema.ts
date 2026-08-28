@@ -79,6 +79,8 @@ export const boards = pgTable("board", {
   imageLinkHTML: text("image_link_html"),
   imageUserName: varchar("image_user_name", { length: 255 }),
   visibility: visibilityEnum("visibility").default("private").notNull(),
+  isStarred: boolean("is_starred").default(false).notNull(),
+  isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
 }, (t) => ({ workspaceIdx: index("board_workspace_idx").on(t.workspaceId) }));
 
@@ -88,6 +90,7 @@ export const lists = pgTable("list", {
   boardId: uuid("board_id").notNull().references(() => boards.id, { onDelete: "cascade" }),
   title: varchar("title", { length: 255 }).notNull(),
   position: doublePrecision("position").notNull(),
+  isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
 }, (t) => ({ boardIdx: index("list_board_idx").on(t.boardId) }));
 
@@ -101,6 +104,7 @@ export const cards = pgTable("card", {
   dueDate: timestamp("due_date", { mode: "date" }),
   isCompleted: boolean("is_completed").default(false).notNull(),
   coverColor: varchar("cover_color", { length: 20 }),
+  isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
 }, (t) => ({ listIdx: index("card_list_idx").on(t.listId) }));
@@ -152,6 +156,30 @@ export const activityLogs = pgTable("activity_log", {
   details: text("details"),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
 }, (t) => ({ boardIdx: index("activity_board_idx").on(t.boardId) }));
+
+// ── CARD MEMBER (assignee) ──
+export const cardMembers = pgTable("card_member", {
+  cardId: uuid("card_id").notNull().references(() => cards.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+}, (t) => ({ pk: primaryKey({ columns: [t.cardId, t.userId] }) }));
+
+// ── BOARD MEMBER ──
+export const boardMembers = pgTable("board_member", {
+  boardId: uuid("board_id").notNull().references(() => boards.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: memberRoleEnum("role").default("member").notNull(),
+}, (t) => ({ pk: primaryKey({ columns: [t.boardId, t.userId] }) }));
+
+// ── ATTACHMENT ──
+export const attachments = pgTable("attachment", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  cardId: uuid("card_id").notNull().references(() => cards.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  size: varchar("size", { length: 32 }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+}, (t) => ({ cardIdx: index("attachment_card_idx").on(t.cardId) }));
 
 // ── RELATIONS ──
 export const usersRelations = relations(users, ({ many }) => ({

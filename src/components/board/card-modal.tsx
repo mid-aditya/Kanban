@@ -1,23 +1,22 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { X, Tag, CheckSquare, Calendar, Palette, Copy, Trash2, MessageCircle, AlignLeft, Clock, Plus } from "lucide-react";
+import { X, Tag, CheckSquare, Calendar, Palette, Copy, Trash2, MessageCircle, AlignLeft, Clock, Plus, Users, Paperclip, Archive, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { updateCard, deleteCard, copyCard } from "@/lib/actions/cards";
-import { createLabel, toggleCardLabel, createChecklist, addChecklistItem, toggleChecklistItem, deleteChecklistItem, deleteChecklist, addComment } from "@/lib/actions/card-extras";
+import { updateCard, deleteCard, copyCard, archiveCard } from "@/lib/actions/cards";
+import { createLabel, toggleCardLabel, createChecklist, addChecklistItem, toggleChecklistItem, deleteChecklistItem, deleteChecklist, addComment, toggleCardMember, addAttachment, deleteAttachment } from "@/lib/actions/card-extras";
 
 const LABEL_COLORS = ["#61bd4f", "#f2d600", "#ff9f1a", "#eb5a46", "#c377e0", "#0079bf", "#00b8d9", "#51e898", "#ff78cb", "#344563"];
 const COVERS = ["", "#61bd4f", "#f2d600", "#ff9f1a", "#eb5a46", "#c377e0", "#0079bf", "#00b8d9", "#51e898", "#344563"];
 
-export function CardModal({ card, boardId, labels, activities, onClose, onUpdate }: {
-  card: any; boardId: string; labels: any[]; activities: any[]; onClose: () => void; onUpdate: (d: any) => void;
+export function CardModal({ card, boardId, labels, activities, boardMembers, onClose, onUpdate }: {
+  card: any; boardId: string; labels: any[]; activities: any[]; boardMembers: any[]; onClose: () => void; onUpdate: (d: any) => void;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  // local editable
   const [title, setTitle] = useState(card.title);
   const [editingTitle, setEditingTitle] = useState(false);
   const [desc, setDesc] = useState(card.description ?? "");
@@ -25,7 +24,6 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
   const [dueDate, setDueDate] = useState(card.dueDate ? new Date(card.dueDate).toISOString().slice(0, 10) : "");
   const [commentText, setCommentText] = useState("");
 
-  // side panels
   const [showLabels, setShowLabels] = useState(false);
   const [newLabelName, setNewLabelName] = useState("");
   const [newLabelColor, setNewLabelColor] = useState(LABEL_COLORS[0]);
@@ -33,6 +31,10 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
   const [checklistTitle, setChecklistTitle] = useState("");
   const [showCover, setShowCover] = useState(false);
   const [showDates, setShowDates] = useState(false);
+  const [showMembers, setShowMembers] = useState(false);
+  const [showAttachment, setShowAttachment] = useState(false);
+  const [attachmentUrl, setAttachmentUrl] = useState("");
+  const [attachmentName, setAttachmentName] = useState("");
   const [addingChecklistItemFor, setAddingChecklistItemFor] = useState<string | null>(null);
   const [newItemTitle, setNewItemTitle] = useState("");
 
@@ -61,13 +63,12 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto p-4 md:p-8">
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-[#f1f2f4] rounded-xl w-full max-w-[768px] shadow-2xl overflow-hidden z-10 my-8">
-        {/* cover */}
         {card.coverColor && <div className="h-20 w-full" style={{ background: card.coverColor }} />}
+        {card.isArchived && <div className="bg-[#ffebe6] text-[#ae2a19] text-xs font-medium px-4 py-2 flex items-center gap-2"><Archive className="h-3.5 w-3.5" /> Kartu ini diarsipkan</div>}
         <button onClick={onClose} className="absolute right-3 top-3 p-1.5 rounded-full bg-black/10 hover:bg-black/20 text-[#172b4d] z-20">
           <X className="h-5 w-5" />
         </button>
 
-        {/* header title */}
         <div className="px-6 pt-6 pb-2">
           <div className="flex gap-3">
             <span className="mt-1 text-[#172b4d]"><AlignLeft className="h-5 w-5" /></span>
@@ -76,8 +77,8 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
                 <form onSubmit={(e) => { e.preventDefault(); saveTitle(); }} className="space-y-2">
                   <Input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus className="bg-white font-semibold text-lg" />
                   <div className="flex gap-2">
-                    <Button size="sm" type="submit">Save</Button>
-                    <Button size="sm" variant="ghost" type="button" onClick={() => { setTitle(card.title); setEditingTitle(false); }}>Cancel</Button>
+                    <Button size="sm" type="submit">Simpan</Button>
+                    <Button size="sm" variant="ghost" type="button" onClick={() => { setTitle(card.title); setEditingTitle(false); }}>Batal</Button>
                   </div>
                 </form>
               ) : (
@@ -85,9 +86,19 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
                   {card.title}
                 </h2>
               )}
-              <p className="text-sm text-[#44546f] mt-1">in list <span className="underline">{card.listId?.slice(0, 8) ?? "List"}</span></p>
+              <p className="text-sm text-[#44546f] mt-1">in list <span className="underline">{String(card.listId).slice(0, 8)}</span>{card.isArchived ? " • Arsip" : ""}</p>
 
               <div className="flex flex-wrap gap-4 mt-4">
+                {card.members?.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold text-[#44546f] mb-1">Members</p>
+                    <div className="flex -space-x-1">
+                      {card.members.map((m: any) => (
+                        <img key={m.id} src={m.image ?? `https://api.dicebear.com/7.x/initials/svg?seed=${m.name ?? m.email}`} alt={m.name ?? m.email} title={m.name ?? m.email} className="h-8 w-8 rounded-full border-2 border-white object-cover bg-white" />
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {card.labels?.length > 0 && (
                   <div>
                     <p className="text-xs font-semibold text-[#44546f] mb-1">Labels</p>
@@ -103,13 +114,13 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
                   <div>
                     <p className="text-xs font-semibold text-[#44546f] mb-1">Due date</p>
                     <label className="flex items-center gap-2 bg-white border rounded px-2 py-1.5 text-sm">
-                      <input type="checkbox" checked={!!card.isCompleted} onChange={(e) => {
+                      <input type="checkbox" checked={!!card.isCompleted} onChange={async (e) => {
                         onUpdate({ isCompleted: e.target.checked });
                         startTransition(async () => { await updateCard(card.id, boardId, { isCompleted: e.target.checked }); router.refresh(); });
                       }} />
                       <Clock className="h-4 w-4" />
                       {new Date(card.dueDate).toLocaleDateString("id-ID", { month: "short", day: "numeric", year: "numeric" })}
-                      {card.isCompleted && <span className="bg-[#1f845a] text-white text-xs px-1.5 py-0.5 rounded">Complete</span>}
+                      {card.isCompleted && <span className="bg-[#1f845a] text-white text-xs px-1.5 py-0.5 rounded">Selesai</span>}
                     </label>
                   </div>
                 )}
@@ -119,31 +130,50 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
         </div>
 
         <div className="flex flex-col md:flex-row gap-6 px-6 pb-6">
-          {/* main */}
           <div className="flex-1 space-y-6 min-w-0">
-            {/* description */}
             <div>
               <div className="flex items-center gap-3 mb-2">
                 <AlignLeft className="h-5 w-5 text-[#44546f]" />
                 <h3 className="font-semibold text-[#172b4d]">Description</h3>
-                {!editingDesc && <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => setEditingDesc(true)}>{card.description ? "Edit" : "Add description"}</Button>}
+                {!editingDesc && <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => setEditingDesc(true)}>{card.description ? "Edit" : "Tambah deskripsi"}</Button>}
               </div>
               {editingDesc ? (
                 <div className="ml-8 space-y-2">
-                  <Textarea value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Add a more detailed description..." rows={3} className="bg-white" autoFocus />
+                  <Textarea value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Deskripsi lebih detail..." rows={3} className="bg-white" autoFocus />
                   <div className="flex gap-2">
-                    <Button size="sm" onClick={saveDesc}>Save</Button>
-                    <Button size="sm" variant="ghost" onClick={() => { setDesc(card.description ?? ""); setEditingDesc(false); }}>Cancel</Button>
+                    <Button size="sm" onClick={saveDesc}>Simpan</Button>
+                    <Button size="sm" variant="ghost" onClick={() => { setDesc(card.description ?? ""); setEditingDesc(false); }}>Batal</Button>
                   </div>
                 </div>
               ) : (
                 <div onClick={() => setEditingDesc(true)} className={`ml-8 rounded-lg p-3 text-sm cursor-pointer ${card.description ? "bg-white border text-[#172b4d] whitespace-pre-wrap" : "bg-[#091e420f] hover:bg-[#091e4224] text-[#172b4d]"}`}>
-                  {card.description || "Add a more detailed description..."}
+                  {card.description || "Tambah deskripsi lebih detail..."}
                 </div>
               )}
             </div>
 
-            {/* checklists */}
+            {card.attachments?.length > 0 && (
+              <div>
+                <div className="flex items-center gap-3 mb-2">
+                  <Paperclip className="h-5 w-5 text-[#44546f]" />
+                  <h3 className="font-semibold text-[#172b4d]">Attachments</h3>
+                  <span className="text-xs bg-[#091e420f] px-2 py-0.5 rounded-full">{card.attachments.length}</span>
+                </div>
+                <div className="ml-8 space-y-2">
+                  {card.attachments.map((a: any) => (
+                    <div key={a.id} className="flex items-center gap-2 bg-white border rounded-lg px-3 py-2 group">
+                      <Paperclip className="h-4 w-4 text-[#626f86] shrink-0" />
+                      <a href={a.url} target="_blank" rel="noopener noreferrer" className="flex-1 text-sm text-[#0c66e4] hover:underline truncate flex items-center gap-1">
+                        {a.name} <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                      <span className="text-xs text-[#626f86] hidden md:inline">{new Date(a.createdAt).toLocaleDateString("id-ID")}</span>
+                      <button onClick={async () => { await deleteAttachment(a.id, boardId); router.refresh(); }} className="opacity-0 group-hover:opacity-100 p-1 hover:bg-black/10 rounded"><X className="h-3 w-3" /></button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {card.checklists?.map((ch: any) => {
               const chDone = ch.items.filter((it: any) => it.isCompleted).length;
               const chTotal = ch.items.length;
@@ -153,7 +183,7 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
                   <div className="flex items-center gap-3">
                     <CheckSquare className="h-5 w-5 text-[#44546f]" />
                     <h3 className="font-semibold text-[#172b4d] flex-1">{ch.title}</h3>
-                    <button onClick={async () => { await deleteChecklist(ch.id, boardId); router.refresh(); onClose(); }} className="text-xs bg-[#091e420f] hover:bg-[#091e4224] px-2 py-1 rounded">Delete</button>
+                    <button onClick={async () => { await deleteChecklist(ch.id, boardId); router.refresh(); }} className="text-xs bg-[#091e420f] hover:bg-[#091e4224] px-2 py-1 rounded">Hapus</button>
                   </div>
                   <div className="ml-8 flex items-center gap-2">
                     <span className="text-xs text-[#44546f] w-8">{chPct}%</span>
@@ -171,22 +201,21 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
                     ))}
                     {addingChecklistItemFor === ch.id ? (
                       <form onSubmit={async (e) => { e.preventDefault(); if (!newItemTitle.trim()) return; await addChecklistItem(ch.id, boardId, newItemTitle.trim()); setNewItemTitle(""); setAddingChecklistItemFor(null); router.refresh(); }} className="space-y-2">
-                        <Input value={newItemTitle} onChange={(e) => setNewItemTitle(e.target.value)} placeholder="Add an item" autoFocus className="bg-white" />
-                        <div className="flex gap-2"><Button size="sm" type="submit">Add</Button><Button size="sm" variant="ghost" type="button" onClick={() => setAddingChecklistItemFor(null)}>Cancel</Button></div>
+                        <Input value={newItemTitle} onChange={(e) => setNewItemTitle(e.target.value)} placeholder="Tambah item" autoFocus className="bg-white" />
+                        <div className="flex gap-2"><Button size="sm" type="submit">Tambah</Button><Button size="sm" variant="ghost" type="button" onClick={() => setAddingChecklistItemFor(null)}>Batal</Button></div>
                       </form>
                     ) : (
-                      <Button variant="secondary" size="sm" className="mt-1" onClick={() => setAddingChecklistItemFor(ch.id)}>Add an item</Button>
+                      <Button variant="secondary" size="sm" className="mt-1" onClick={() => setAddingChecklistItemFor(ch.id)}>Tambah item</Button>
                     )}
                   </div>
                 </div>
               );
             })}
 
-            {/* activity / comments */}
             <div>
               <div className="flex items-center gap-3 mb-3">
                 <MessageCircle className="h-5 w-5 text-[#44546f]" />
-                <h3 className="font-semibold text-[#172b4d]">Activity</h3>
+                <h3 className="font-semibold text-[#172b4d]">Aktivitas</h3>
               </div>
               <div className="ml-8 space-y-3">
                 <form onSubmit={async (e) => {
@@ -196,8 +225,8 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
                 }} className="flex gap-2">
                   <div className="h-8 w-8 rounded-full bg-[#dfe1e6] shrink-0" />
                   <div className="flex-1">
-                    <Textarea value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Write a comment..." rows={2} className="bg-white" />
-                    <Button size="sm" type="submit" disabled={!commentText.trim()} className="mt-2">Save</Button>
+                    <Textarea value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Tulis komentar..." rows={2} className="bg-white" />
+                    <Button size="sm" type="submit" disabled={!commentText.trim()} className="mt-2">Simpan</Button>
                   </div>
                 </form>
                 <div className="space-y-3">
@@ -210,23 +239,45 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
                       </div>
                     </div>
                   ))}
-                  {activities.slice(0, 6).map((a: any) => (
+                  {activities.slice(0, 8).map((a: any) => (
                     <div key={a.id} className="flex gap-2 text-sm text-[#44546f]">
                       <div className="h-8 w-8 rounded-full bg-[#091e420f] shrink-0" />
                       <span>{a.details} — <span className="text-xs">{new Date(a.createdAt).toLocaleString("id-ID")}</span></span>
                     </div>
                   ))}
-                  {(!card.comments || card.comments.length === 0) && activities.length === 0 && <p className="text-sm text-[#626f86]">No activity yet</p>}
+                  {(!card.comments || card.comments.length === 0) && activities.length === 0 && <p className="text-sm text-[#626f86]">Belum ada aktivitas</p>}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* sidebar actions - Trello style */}
-          <div className="w-full md:w-[168px] shrink-0 space-y-4">
+          <div className="w-full md:w-[180px] shrink-0 space-y-4">
             <div>
-              <p className="text-xs font-semibold text-[#44546f] mb-2">Add to card</p>
+              <p className="text-xs font-semibold text-[#44546f] mb-2">Tambah ke kartu</p>
               <div className="space-y-1.5">
+                <button onClick={() => setShowMembers(!showMembers)} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><Users className="h-4 w-4" /> Members</button>
+                {showMembers && (
+                  <div className="bg-white rounded-lg border shadow-lg p-3 space-y-2">
+                    <p className="text-xs font-semibold">Papan members</p>
+                    {boardMembers.length === 0 && <p className="text-xs text-[#626f86]">Belum ada member — undang dari menu papan</p>}
+                    {boardMembers.map((m: any) => {
+                      const active = card.members?.some((cm: any) => cm.id === m.id);
+                      return (
+                        <label key={m.id} className="flex items-center gap-2 cursor-pointer hover:bg-[#f1f2f4] rounded px-1 py-1">
+                          <input type="checkbox" checked={!!active} onChange={async () => {
+                            const isAdd = !active;
+                            // optimistic
+                            onUpdate({ members: isAdd ? [...(card.members ?? []), m] : (card.members ?? []).filter((x: any) => x.id !== m.id) });
+                            await toggleCardMember(card.id, m.id, boardId); router.refresh();
+                          }} />
+                          <img src={m.image ?? `https://api.dicebear.com/7.x/initials/svg?seed=${m.name ?? m.email}`} alt="" className="h-6 w-6 rounded-full object-cover" />
+                          <span className="text-xs flex-1 truncate">{m.name ?? m.email}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+
                 <button onClick={() => setShowLabels(!showLabels)} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><Tag className="h-4 w-4" /> Labels</button>
                 {showLabels && (
                   <div className="bg-white rounded-lg border shadow-lg p-3 space-y-2">
@@ -241,7 +292,7 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
                       );
                     })}
                     <div className="border-t pt-2 space-y-2">
-                      <Input placeholder="Label name" value={newLabelName} onChange={(e) => setNewLabelName(e.target.value)} className="h-8 text-sm" />
+                      <Input placeholder="Nama label" value={newLabelName} onChange={(e) => setNewLabelName(e.target.value)} className="h-8 text-sm" />
                       <div className="flex gap-1 flex-wrap">
                         {LABEL_COLORS.map((c) => (
                           <button key={c} onClick={() => setNewLabelColor(c)} className={`h-6 w-6 rounded-full ring-2 ${newLabelColor === c ? "ring-[#0c66e4]" : "ring-transparent"}`} style={{ background: c }} />
@@ -249,7 +300,7 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
                       </div>
                       <Button size="sm" className="w-full h-7" onClick={async () => {
                         await createLabel(boardId, newLabelName || "", newLabelColor); setNewLabelName(""); router.refresh();
-                      }}>Create label</Button>
+                      }}>Buat label</Button>
                     </div>
                   </div>
                 )}
@@ -257,8 +308,8 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
                 <button onClick={() => setShowChecklist(!showChecklist)} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><CheckSquare className="h-4 w-4" /> Checklist</button>
                 {showChecklist && (
                   <form onSubmit={async (e) => { e.preventDefault(); if (!checklistTitle.trim()) return; await createChecklist(card.id, boardId, checklistTitle.trim()); setChecklistTitle(""); setShowChecklist(false); router.refresh(); }} className="bg-white rounded-lg border shadow p-3 space-y-2">
-                    <Input placeholder="Checklist title" value={checklistTitle} onChange={(e) => setChecklistTitle(e.target.value)} autoFocus />
-                    <Button size="sm" type="submit" className="w-full">Add checklist</Button>
+                    <Input placeholder="Judul checklist" value={checklistTitle} onChange={(e) => setChecklistTitle(e.target.value)} autoFocus />
+                    <Button size="sm" type="submit" className="w-full">Tambah checklist</Button>
                   </form>
                 )}
 
@@ -266,18 +317,27 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
                 {showDates && (
                   <div className="bg-white rounded-lg border shadow p-3 space-y-2">
                     <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!card.isCompleted} onChange={(e) => onUpdate({ isCompleted: e.target.checked })} /> Mark complete</label>
-                    <Button size="sm" className="w-full" onClick={saveDueDate}>Save</Button>
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!card.isCompleted} onChange={(e) => onUpdate({ isCompleted: e.target.checked })} /> Tandai selesai</label>
+                    <Button size="sm" className="w-full" onClick={saveDueDate}>Simpan</Button>
                   </div>
+                )}
+
+                <button onClick={() => setShowAttachment(!showAttachment)} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><Paperclip className="h-4 w-4" /> Attachment</button>
+                {showAttachment && (
+                  <form onSubmit={async (e) => { e.preventDefault(); if (!attachmentUrl.trim() || !attachmentName.trim()) return; await addAttachment(card.id, boardId, attachmentUrl.trim(), attachmentName.trim()); setAttachmentUrl(""); setAttachmentName(""); setShowAttachment(false); router.refresh(); }} className="bg-white rounded-lg border shadow p-3 space-y-2">
+                    <Input placeholder="Nama file / judul" value={attachmentName} onChange={(e) => setAttachmentName(e.target.value)} className="h-8 text-sm" />
+                    <Input placeholder="https://..." value={attachmentUrl} onChange={(e) => setAttachmentUrl(e.target.value)} className="h-8 text-sm" />
+                    <Button size="sm" type="submit" className="w-full">Tambah lampiran</Button>
+                  </form>
                 )}
 
                 <button onClick={() => setShowCover(!showCover)} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><Palette className="h-4 w-4" /> Cover</button>
                 {showCover && (
                   <div className="bg-white rounded-lg border shadow p-3 space-y-2">
-                    <p className="text-xs font-semibold">Cover color</p>
+                    <p className="text-xs font-semibold">Warna cover</p>
                     <div className="grid grid-cols-5 gap-1.5">
                       {COVERS.map((c) => (
-                        <button key={c || "none"} onClick={async () => { onUpdate({ coverColor: c || null }); await updateCard(card.id, boardId, { coverColor: c || null }); router.refresh(); }} className={`h-8 rounded-md border ${card.coverColor === c ? "ring-2 ring-[#0c66e4]" : ""}`} style={{ background: c || "#f1f2f4" }} title={c || "No cover"} />
+                        <button key={c || "none"} onClick={async () => { onUpdate({ coverColor: c || null }); await updateCard(card.id, boardId, { coverColor: c || null }); router.refresh(); }} className={`h-8 rounded-md border ${card.coverColor === c ? "ring-2 ring-[#0c66e4]" : ""}`} style={{ background: c || "#f1f2f4" }} title={c || "Tanpa cover"} />
                       ))}
                     </div>
                   </div>
@@ -286,10 +346,11 @@ export function CardModal({ card, boardId, labels, activities, onClose, onUpdate
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-[#44546f] mb-2">Actions</p>
+              <p className="text-xs font-semibold text-[#44546f] mb-2">Aksi</p>
               <div className="space-y-1.5">
-                <button onClick={async () => { await copyCard(card.id, boardId); router.refresh(); onClose(); }} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><Copy className="h-4 w-4" /> Copy</button>
-                <button onClick={async () => { if (!confirm("Delete card?")) return; await deleteCard(card.id, boardId); router.refresh(); onClose(); }} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-red-100 rounded-md px-3 py-1.5 text-sm text-red-600"><Trash2 className="h-4 w-4" /> Delete</button>
+                <button onClick={async () => { await copyCard(card.id, boardId); router.refresh(); onClose(); }} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><Copy className="h-4 w-4" /> Salin kartu</button>
+                <button onClick={async () => { await archiveCard(card.id, boardId, !card.isArchived); onUpdate({ isArchived: !card.isArchived }); router.refresh(); }} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><Archive className="h-4 w-4" /> {card.isArchived ? "Buka arsip" : "Arsipkan"}</button>
+                <button onClick={async () => { if (!confirm("Hapus kartu permanen?")) return; await deleteCard(card.id, boardId); router.refresh(); onClose(); }} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-red-100 rounded-md px-3 py-1.5 text-sm text-red-600"><Trash2 className="h-4 w-4" /> Hapus</button>
               </div>
             </div>
           </div>
