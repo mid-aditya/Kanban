@@ -1,72 +1,85 @@
-# Trello Clone 1:1 — Next.js 15 + Drizzle + PostgreSQL
+# Kanban — Papan kerja yang keliatan
 
-Klon presisi Trello: Board → List → Card, drag & drop smooth, modal kartu lengkap, filter, cover, checklist.
+Papan, daftar, kartu. Drag & drop presisi, label, checklist ber-progress, tanggal, cover, komentar — tanpa Docker, tanpa Neon.
 
-## Stack (sesuai spek)
+## Stack
 - **Next.js 15 App Router + React 18 + TypeScript + Tailwind**
-- **Drizzle ORM + PostgreSQL (pg)** — TANPA Prisma
-- **@hello-pangea/dnd** — drag List & Card (horizontal + antar-kolom)
+- **Drizzle ORM + PGlite** — Postgres sebagai file lokal `data/kanban.db` (driver `pglite`, bukan `pg` host)
+- **@hello-pangea/dnd** — drag List horizontal + Card antar kolom
 - **Zustand + TanStack Query**
-- **NextAuth v4 + @auth/drizzle-adapter** — Google OAuth & Credentials (bcryptjs)
-- **Shadcn UI + Lucide React** — gaya Trello `#0079bf` / `#f1f2f4`
+- **NextAuth v4 + @auth/drizzle-adapter** — Credentials (bcryptjs) + Google OAuth
+- **Shadcn UI + Lucide**
 
-## Struktur 5 Tahap — Semua Selesai
+## Identitas
+Rombakan dari Trello clone → **Kanban**. Palette `ink #0A0A0A` / `paper #FCFCF9` / `mustard #E8B44A` / `clay #D96B4C` / `forest #1A3A2F`. Font `Instrument Serif` + `Instrument Sans` + `IBM Plex Mono`. Landing workshop anti-AI-slop dengan preview papan 3 kolom + tape.
 
-### Tahap 1 — Schema & Auth
-- `src/db/schema.ts` — 14 tabel: `user/account/session/verificationToken`, `workspace/workspace_member`, `board`, `list`, `card`, `label/card_label`, `checklist/checklist_item`, `comment`, `activity_log`
-- `position: doublePrecision` untuk reorder fleksibel (avg prev/next, tanpa reindex massal)
-- `visibility` private/public, `member_role` admin/member, index di FK
-- `src/lib/auth.ts` (DrizzleAdapter + JWT), `src/app/api/auth/[...nextauth]`, `src/app/api/register`, `middleware.ts`, `/login` & `/register`
+## Menjalankan (Windows, tanpa Docker — sudah disiapkan)
 
-### Tahap 2 — Dashboard & Layout
-- `src/app/(dashboard)/layout.tsx` + `src/components/layout/sidebar.tsx` (collapsible, Workspaces → Boards) + `src/components/layout/topbar.tsx` (search global, notifikasi, profil)
-- `src/app/(dashboard)/boards/page.tsx` — grid board per workspace, background Unsplash/thumb, create workspace & board inline
-- `src/lib/actions/workspaces.ts`, `boards.ts` + `src/components/boards/workspace-create.tsx`, `board-create.tsx` (picker warna solid + Unsplash)
-
-### Tahap 3 — Board View + Drag & Drop
-- `src/app/(dashboard)/b/[boardId]/page.tsx` — fetch board + lists + cards + labels + checklists + comments + activity (shape untuk client)
-- `src/components/board/board-canvas.tsx` — `DragDropContext` + `Droppable type="LIST"` horizontal, background board dinamis, header board (edit title, delete), filter bar, "Add another list"
-- `src/components/board/list-column.tsx` — `Draggable` list + `Droppable type="CARD"` per kolom, inline edit title, menu copy/delete list, card badges (due date, checklist progress, comments), "Add a card"
-- `src/lib/actions/lists.ts` (create/update/delete/reorder/copy) & `cards.ts` (create/update/delete/copy/moveCard dengan re-spacing `position = (i+1)*1000`)
-
-### Tahap 4 — Card Detail Modal
-- `src/components/board/card-modal.tsx` — presisi Trello: cover di atas, edit title/description inline, labels (toggle + create), checklist (progress bar, add/toggle/delete item), dates (date picker + mark complete), cover (10 warna), actions copy/delete, activity/comment feed
-- `src/lib/actions/card-extras.ts` — `createLabel`, `toggleCardLabel` (composite delete via `sql`), `createChecklist/addChecklistItem/toggleChecklistItem/deleteChecklistItem/deleteChecklist`, `addComment` (+ activity_log)
-
-### Tahap 5 — Polish & Optimization
-- `src/store/board-store.ts` — filter `keyword` + `labels`, `isSidebarCollapsed`
-- Filter kartu by keyword/label langsung di `BoardCanvas` (tanpa reload), clear filter, badge count
-- Optimistic update untuk add list/card & moveCard, `useTransition` + `router.refresh()`
-- Scrollbar Trello, hover outline `#0c66e4`, shadow, backdrop blur, responsive
-- `tsc --noEmit` ✅ passed
-
-## Menjalankan
-
-```bash
+```bat
 cd kanban
-cp .env.example .env
-# isi .env:
-# DATABASE_URL="postgresql://postgres:postgres@localhost:5432/trello_clone"
-# NEXTAUTH_URL="http://localhost:3000"
-# NEXTAUTH_SECRET="random-32-char-min"
-# GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (opsional)
-# NEXT_PUBLIC_UNSPLASH_ACCESS_KEY (opsional, fallback ke 6 gambar default)
-
-npm install
-# Postgres via Docker:
-docker run --name trello-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=trello_clone -p 5432:5432 -d postgres:16
-
-npm run db:push   # push schema Drizzle (atau db:generate + db:migrate)
-npm run dev       # http://localhost:3000
+copy .env.example .env   :: sudah ada data/kanban.db
+npm install              :: kalau belum
+npm run db:seed          :: isi akun & papan demo (opsional, sudah terseed)
+npm run dev              :: http://localhost:3000
 ```
 
-Flow: `/` → `/register` → `/login` (atau Google) → `/boards` (buat Workspace → buat Board) → `/b/[boardId]` (drag list/card, klik kartu untuk modal lengkap).
+Buka `/` (landing) → `Daftar` / `Masuk` → `/boards` → `/b/[boardId]`.
 
-## Deploy
-- Vercel + Neon/Supabase/Railway Postgres — set `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL=https://domain.vercel.app`
-- `npm run build` lalu deploy
+## Akun sample (password semua: `demo1234`)
 
-## Catatan
-- `drizzle.config.ts` → `dialect: postgresql`, `schema: ./src/db/schema.ts`
-- `next.config.mjs` → `images.remotePatterns` untuk Unsplash & avatar
-- Tidak memakai Prisma sama sekali
+| Email | Password | Peran |
+|-------|----------|-------|
+| `demo@kanban.local` | `demo1234` | Owner workspace `Studio Kanban` |
+| `galih@kanban.local` | `demo1234` | Member |
+| `admin@kanban.local` | `demo1234` | Member |
+
+Workspace demo: **Studio Kanban** — 1 board **Rilis v2.4 — Kanban**, 3 list (Daftar / Dikerjain / Selesai), 7 kartu, 4 label, 2 checklist, 3 komentar.
+
+> Login juga bisa via **Register** — akun baru otomatis bisa buat workspace sendiri.
+
+## Database — file lokal
+
+- **Dev lokal:** `data/kanban.db` (folder, bukan 1 file — PGlite data directory). Sudah ada, di-ignore git via `.gitignore` → `data`.
+- **Config:** `drizzle.config.ts` → `driver: "pglite"`, `url: "./data/kanban.db"` dan `src/db/index.ts` → `new PGlite("./data/kanban.db")`.
+- **Perintah Drizzle:**
+  ```bat
+  npm run db:push   --force   :: push schema ke kanban.db
+  npm run db:seed              :: seed akun & board demo
+  npm run db:generate / db:migrate (alternatif)
+  ```
+
+## Saat deploy (Vercel / produksi)
+
+PGlite file lokal hanya untuk dev. Untuk produksi, ganti ke Postgres hosted:
+
+1. Buat DB di Neon / Supabase / Railway → copy `DATABASE_URL` (dengan `?sslmode=require` bila perlu).
+2. Ganti `src/db/index.ts` ke `drizzle-orm/node-postgres` + `pg Pool` (versi lama ada di git history) dan `drizzle.config.ts` ke `dialect: postgresql` tanpa `driver: pglite`.
+3. Set env di Vercel: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL=https://domain.vercel.app`.
+4. `npm run db:push` ke DB hosted sekali, lalu deploy.
+
+## Struktur
+
+```
+src/
+  app/page.tsx                    Landing Kanban (no slop)
+  app/(auth)/login, register      Auth — style Kanban
+  app/(dashboard)/boards/page.tsx  Grid papan per workspace
+  app/(dashboard)/b/[boardId]/page.tsx  Board view (fetch + shape)
+  components/layout/topbar.tsx, sidebar.tsx
+  components/board/board-canvas.tsx, list-column.tsx, card-modal.tsx
+  components/boards/workspace-create.tsx, board-create.tsx
+  db/schema.ts                    14 tabel (user, workspace, board, list, card, label, checklist, comment, activity_log)
+  db/index.ts                     PGlite kanban.db
+  lib/actions/{workspaces,boards,lists,cards,card-extras}.ts
+  store/board-store.ts             filter keyword + label
+scripts/seed.ts                   seed akun & papan demo
+data/kanban.db/                   DB lokal (di-ignore)
+```
+
+## Reset demo
+
+```bat
+npm run db:seed
+```
+
+Seed menghapus data demo lama lalu membuat ulang 3 user + workspace + board lengkap — aman dijalankan ulang.

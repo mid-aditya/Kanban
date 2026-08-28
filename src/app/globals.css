@@ -10,7 +10,7 @@
     --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-    --primary: 202 100% 37%;
+    --primary: 222 47% 11%;
     --primary-foreground: 0 0% 100%;
     --secondary: 210 20% 96%;
     --secondary-foreground: 222 47% 11%;
@@ -22,15 +22,20 @@
     --destructive-foreground: 0 0% 98%;
     --border: 214 32% 91%;
     --input: 214 32% 91%;
-    --ring: 202 100% 37%;
+    --ring: 222 47% 11%;
     --radius: 0.5rem;
   }
 }
 @layer base {
   * { @apply border-border; }
-  body { @apply bg-[#f1f2f4] text-foreground antialiased; }
+  body { font-family: var(--font-sans), system-ui, -apple-system, sans-serif; @apply bg-[#FCFCF9] text-[#0A0A0A] antialiased; }
 }
-/* Trello-like scrollbar */
 .trello-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
-.trello-scrollbar::-webkit-scrollbar-thumb { background: rgba(0,0,0,.2); border-radius: 8px; }
+.trello-scrollbar::-webkit-scrollbar-thumb { background: rgba(0,0,0,.18); border-radius: 8px; }
 .trello-scrollbar::-webkit-scrollbar-track { background: transparent; }
+
+/* paper grain - subtle */
+.paper-grain {
+  background-image: radial-gradient(rgba(0,0,0,0.04) 1px, transparent 1px);
+  background-size: 14px 14px;
+}

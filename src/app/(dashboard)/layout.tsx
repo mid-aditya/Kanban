@@ -21,11 +21,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const allBoards = await db.select().from(boards);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f1f2f4]">
+    <div className="min-h-screen flex flex-col bg-[#FCFCF9]">
       <Topbar />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar workspaces={myWorkspaces} boards={allBoards} />
-        <main className="flex-1 overflow-auto trello-scrollbar bg-[#f1f2f4]">
+        <main className="flex-1 overflow-auto trello-scrollbar bg-[#FCFCF9]">
           {children}
         </main>
       </div>

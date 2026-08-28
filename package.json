@@ -1,5 +1,5 @@
 {
-  "name": "trello-clone",
+  "name": "kanban",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -10,13 +10,16 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.4.1",
+    "@electric-sql/pglite": "^0.5.8",
     "@hello-pangea/dnd": "^16.6.0",
     "@tanstack/react-query": "^5.64.0",
     "bcryptjs": "^2.4.3",
+    "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.38.3",
     "lucide-react": "^0.469.0",
@@ -26,10 +29,10 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.5.4",
-    "zustand": "^5.0.2",
-    "class-variance-authority": "^0.7.1"
+    "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite-tools": "^0.4.8",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20.17.10",
     "@types/pg": "^8.11.0",
@@ -41,6 +44,7 @@
     "eslint-config-next": "15.1.4",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
+    "tsx": "^4.23.12",
     "typescript": "^5.7.3"
   }
 }

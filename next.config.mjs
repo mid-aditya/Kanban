@@ -5,8 +5,15 @@ const nextConfig = {
       { protocol: "https", hostname: "images.unsplash.com" },
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
       { protocol: "https", hostname: "avatars.githubusercontent.com" },
+      { protocol: "https", hostname: "api.dicebear.com" },
     ],
   },
-  experimental: { serverActions: { allowedOrigins: ["*"] } }
+  // PGlite membawa WASM + fs — jangan di-bundle webpack, biarkan Node yang load
+  serverExternalPackages: ["@electric-sql/pglite", "@electric-sql/pglite-tools"],
+  experimental: { serverActions: { allowedOrigins: ["*"] } },
+  webpack: (config) => {
+    config.experiments = { ...config.experiments, asyncWebAssembly: true, layers: true };
+    return config;
+  },
 };
 export default nextConfig;
