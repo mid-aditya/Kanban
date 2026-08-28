@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+build
+dist
+.env
+.env.local
+drizzle/*.sql
+.drizzle
+.vercel
+*.log
+.DS_Store
