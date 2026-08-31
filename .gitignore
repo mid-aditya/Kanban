@@ -9,5 +9,8 @@ dist
 drizzle/*.sql
 .drizzle
 .vercel
+public/uploads
+public/uploads/*
+!public/uploads/.gitkeep
 *.log
 .DS_Store

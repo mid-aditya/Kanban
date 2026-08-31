@@ -30,3 +30,10 @@ export const attachmentNameSchema = trimmed(1, 255, "Nama lampiran");
 export const emailSchema = z.string().trim().toLowerCase().email("Email tidak valid");
 
 export const idSchema = z.string().uuid("ID tidak valid");
+
+export const visibilitySchema = z.enum(["private", "public"]);
+
+export const workspaceUpdateSchema = z.object({
+  name: trimmed(2, 100, "Nama workspace"),
+  description: z.string().trim().max(500).optional().or(z.literal("")),
+});

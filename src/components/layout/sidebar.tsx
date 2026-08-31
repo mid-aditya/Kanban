@@ -41,7 +41,7 @@ export function Sidebar({ workspaces, boards }: { workspaces: { id: string; name
             <LayoutDashboard className="h-4 w-4" /> Boards
           </Link>
           <div className="flex items-center gap-2 px-2.5 py-2 rounded-full text-[13px] text-[#6B6B6B]"><Layers className="h-4 w-4" /> Templates</div>
-          <div className="flex items-center gap-2 px-2.5 py-2 rounded-full text-[13px] text-[#6B6B6B]"><Settings className="h-4 w-4" /> Settings</div>
+          <Link href={workspaces[0] ? `/w/${workspaces[0].id}` : "/boards"} className={cn("flex items-center gap-2 px-2.5 py-2 rounded-full text-[13px]", pathname?.startsWith("/w/") ? "bg-[#0A0A0A] text-white" : "text-[#6B6B6B] hover:bg-[#0A0A0A]/5 hover:text-[#0A0A0A]")}><Settings className="h-4 w-4" /> Workspace settings</Link>
         </div>
 
         <div>
@@ -49,9 +49,10 @@ export function Sidebar({ workspaces, boards }: { workspaces: { id: string; name
           <div className="mt-2 space-y-3">
             {workspaces.map((ws) => (
               <div key={ws.id} className="px-1">
-                <div className="flex items-center gap-2 px-1.5">
+                <div className="flex items-center gap-2 px-1.5 group/ws">
                   <span className="h-6 w-6 rounded-lg bg-[#0A0A0A] flex items-center justify-center text-white text-[11px] font-medium">{ws.name[0]?.toUpperCase()}</span>
-                  <span className="text-[13px] font-medium truncate">{ws.name}</span>
+                  <span className="text-[13px] font-medium truncate flex-1">{ws.name}</span>
+                  <Link href={`/w/${ws.id}`} title="Workspace settings" className={cn("h-6 w-6 grid place-items-center rounded-full hover:bg-black/10 shrink-0", pathname === `/w/${ws.id}` ? "bg-[#0A0A0A] text-white" : "text-[#8A8A8A]")}><Settings className="h-3.5 w-3.5" /></Link>
                 </div>
                 <div className="mt-2 space-y-1 ml-1">
                   {(() => { const wsBoards = boards.filter((b: any) => (b as any).workspaceId === ws.id && !(b as any).isArchived); return wsBoards.length ? wsBoards.map((b) => (
