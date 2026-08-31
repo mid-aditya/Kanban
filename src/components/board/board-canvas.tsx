@@ -9,12 +9,12 @@ import { moveCard } from "@/lib/actions/cards";
 import { useBoardStore } from "@/store/board-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Star, Archive, Copy, Trash2, MoreHorizontal, X, Filter as FilterIcon, EyeOff, ArrowUpDown } from "lucide-react";
-import { updateBoardTitle, deleteBoard, archiveBoard, toggleStarBoard, copyBoard } from "@/lib/actions/boards";
+import { Star, Archive, Copy, Trash2, MoreHorizontal, X, Filter as FilterIcon, EyeOff, ArrowUpDown, Lock, Globe } from "lucide-react";
+import { updateBoardTitle, deleteBoard, archiveBoard, toggleStarBoard, copyBoard, setBoardVisibility } from "@/lib/actions/boards";
 import { inviteBoardMember } from "@/lib/actions/card-extras";
 
 type Props = {
-  board: { id: string; title: string; imageFullUrl: string | null; imageThumbUrl: string | null; isStarred: boolean; isArchived: boolean };
+  board: { id: string; title: string; imageFullUrl: string | null; imageThumbUrl: string | null; isStarred: boolean; isArchived: boolean; visibility: "private" | "public" };
   lists: any[];
   labels: any[];
   activities: any[];
@@ -150,6 +150,11 @@ export function BoardCanvas({ board, lists: initialLists, labels, activities, bo
           <Star className={`h-4 w-4 ${board.isStarred ? "fill-[#0A0A0A]" : ""}`} />
         </button>
 
+        <span className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/15 text-white text-xs font-medium border border-white/10" title={board.visibility === "public" ? "Publik" : "Privat"}>
+          {board.visibility === "public" ? <Globe className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+          {board.visibility === "public" ? "Publik" : "Privat"}
+        </span>
+
         <div className="hidden md:flex items-center gap-1.5 ml-1">
           {boardMembers.slice(0, 5).map((m: any) => (
             <img key={m.id} src={m.image ?? `https://api.dicebear.com/7.x/initials/svg?seed=${m.name ?? m.email}`} alt={m.name ?? m.email} title={m.name ?? m.email} className="h-7 w-7 rounded-full border-2 border-white/30 object-cover" />
@@ -182,6 +187,11 @@ export function BoardCanvas({ board, lists: initialLists, labels, activities, bo
                 <div className="md:hidden flex gap-1">
                   <Input value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="Email anggota" className="h-8 text-xs flex-1" />
                   <Button size="sm" className="h-8" onClick={async () => { try { await inviteBoardMember(board.id, inviteEmail.trim()); setInviteEmail(""); router.refresh(); } catch (e: any) { alert(e.message); } }}>Undang</Button>
+                </div>
+                <div className="border-b pb-2 mb-2">
+                  <p className="text-[11px] font-mono tracking-[0.1em] text-[#8A8A8A] px-3 py-1">Visibilitas</p>
+                  <button onClick={async () => { await setBoardVisibility(board.id, "private"); router.refresh(); }} className={`w-full text-left px-3 py-2 text-sm rounded-lg flex gap-2 items-center ${board.visibility === "private" ? "bg-[#0A0A0A] text-white" : "hover:bg-[#FCFCF9]"}`}><Lock className="h-4 w-4" /> Privat — hanya anggota</button>
+                  <button onClick={async () => { await setBoardVisibility(board.id, "public"); router.refresh(); }} className={`w-full text-left px-3 py-2 text-sm rounded-lg flex gap-2 items-center ${board.visibility === "public" ? "bg-[#0A0A0A] text-white" : "hover:bg-[#FCFCF9]"}`}><Globe className="h-4 w-4" /> Publik — semua orang bisa lihat</button>
                 </div>
                 <button onClick={async () => { setMenuOpen(false); await copyBoard(board.id); router.refresh(); }} className="w-full text-left px-3 py-2 text-sm hover:bg-[#FCFCF9] rounded-lg flex gap-2"><Copy className="h-4 w-4" /> Salin papan</button>
                 <button onClick={async () => { setMenuOpen(false); await archiveBoard(board.id, !board.isArchived); router.refresh(); }} className="w-full text-left px-3 py-2 text-sm hover:bg-[#FCFCF9] rounded-lg flex gap-2">

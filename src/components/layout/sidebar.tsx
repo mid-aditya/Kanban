@@ -41,7 +41,7 @@ export function Sidebar({ workspaces, boards }: { workspaces: { id: string; name
             <LayoutDashboard className="h-4 w-4" /> Boards
           </Link>
           <div className="flex items-center gap-2 px-2.5 py-2 rounded-full text-[13px] text-[#6B6B6B]"><Layers className="h-4 w-4" /> Templates</div>
-          <div className="flex items-center gap-2 px-2.5 py-2 rounded-full text-[13px] text-[#6B6B6B]"><Settings className="h-4 w-4" /> Settings</div>
+          <Link href={workspaces[0] ? `/w/${workspaces[0].id}/settings` : "/boards"} className="flex items-center gap-2 px-2.5 py-2 rounded-full text-[13px] text-[#6B6B6B] hover:bg-[#0A0A0A]/5 hover:text-[#0A0A0A]"><Settings className="h-4 w-4" /> Settings</Link>
         </div>
 
         <div>
@@ -51,7 +51,8 @@ export function Sidebar({ workspaces, boards }: { workspaces: { id: string; name
               <div key={ws.id} className="px-1">
                 <div className="flex items-center gap-2 px-1.5">
                   <span className="h-6 w-6 rounded-lg bg-[#0A0A0A] flex items-center justify-center text-white text-[11px] font-medium">{ws.name[0]?.toUpperCase()}</span>
-                  <span className="text-[13px] font-medium truncate">{ws.name}</span>
+                  <span className="text-[13px] font-medium truncate flex-1">{ws.name}</span>
+                  <Link href={`/w/${ws.id}/settings`} className="inline-flex items-center gap-1 text-[11px] text-[#8A8A8A] hover:text-[#0A0A0A] shrink-0" title="Pengaturan workspace"><Settings className="h-3 w-3" /> Pengaturan</Link>
                 </div>
                 <div className="mt-2 space-y-1 ml-1">
                   {(() => { const wsBoards = boards.filter((b: any) => (b as any).workspaceId === ws.id && !(b as any).isArchived); return wsBoards.length ? wsBoards.map((b) => (

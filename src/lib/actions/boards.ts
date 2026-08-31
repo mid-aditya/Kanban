@@ -6,6 +6,7 @@ import { eq, asc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { boardTitleSchema, idSchema } from "@/lib/validators";
 import { requireWorkspaceAccess, requireBoardAccess } from "@/lib/access";
+import { z } from "zod";
 
 export async function createBoard(data: {
   workspaceId: string;
@@ -82,6 +83,17 @@ export async function updateBoardTitle(boardId: string, title: string) {
   title = clean;
   await db.insert(activityLogs).values({ boardId, userId: user.id, actionType: "update_board", details: `Mengganti judul menjadi "${title}"` });
   revalidatePath(`/b/${boardId}`);
+}
+
+export async function setBoardVisibility(boardId: string, visibility: "private" | "public") {
+  const user = await requireUser();
+  idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
+  z.enum(["private", "public"]).parse(visibility);
+  await db.update(boards).set({ visibility }).where(eq(boards.id, boardId));
+  await db.insert(activityLogs).values({ boardId, userId: user.id, actionType: "update_board", details: visibility === "public" ? "Mengubah papan menjadi publik" : "Mengubah papan menjadi privat" });
+  revalidatePath(`/b/${boardId}`);
+  revalidatePath("/boards");
 }
 
 export async function copyBoard(boardId: string) {

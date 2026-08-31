@@ -1,6 +1,8 @@
 "use server";
 import { db } from "@/db";
 import { labels, cardLabels, checklists, checklistItems, comments, activityLogs, cardMembers, boardMembers, attachments, users, workspaces, workspaceMembers, boards, cards, lists } from "@/db/schema";
+import fs from "fs/promises";
+import path from "path";
 import { requireUser } from "@/lib/auth-helpers";
 import { eq, ilike } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -184,6 +186,32 @@ export async function addAttachment(cardId: string, boardId: string, url: string
   await requireBoardAccess(boardId, user.id);
   const [row] = await db.insert(attachments).values({ cardId, userId: user.id, url: cleanUrl, name: cleanName }).returning();
   await log(boardId, "update_card", `Menambah lampiran "${cleanName}"`);
+  revalidatePath(`/b/${boardId}`);
+  return row;
+}
+
+export async function uploadAttachmentFile(cardId: string, boardId: string, formData: FormData) {
+  const user = await requireUser();
+  idSchema.parse(cardId);
+  idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
+  const file = formData.get("file") as File | null;
+  if (!file || !file.name) throw new Error("File wajib");
+  if (!file.name.trim()) throw new Error("File wajib");
+  if (file.size > 10 * 1024 * 1024) throw new Error("File maksimal 10MB");
+  let name = file.name.trim();
+  if (name.length > 255) name = name.slice(0, 255);
+  if (!name) throw new Error("File wajib");
+  const bytes = await file.arrayBuffer();
+  const buffer = Buffer.from(bytes);
+  const sanitized = name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const fileName = `${Date.now()}-${sanitized}`;
+  const dir = path.join(process.cwd(), "public", "uploads");
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, fileName), buffer);
+  const url = `/uploads/${fileName}`;
+  const [row] = await db.insert(attachments).values({ cardId, userId: user.id, url, name, size: String(file.size) }).returning();
+  await log(boardId, "update_card", `Menambah lampiran "${name}"`);
   revalidatePath(`/b/${boardId}`);
   return row;
 }
