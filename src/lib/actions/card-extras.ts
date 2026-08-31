@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/auth-helpers";
 import { eq, ilike } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { sql } from "drizzle-orm";
+import { labelNameSchema, labelColorSchema, checklistTitleSchema, checklistItemTitleSchema, commentTextSchema, attachmentUrlSchema, attachmentNameSchema, emailSchema, idSchema } from "@/lib/validators";
+import { requireBoardAccess, requireWorkspaceAccess } from "@/lib/access";
 
 async function log(boardId: string, actionType: any, details: string) {
   try {
@@ -15,15 +17,21 @@ async function log(boardId: string, actionType: any, details: string) {
 
 // ── LABELS ──
 export async function createLabel(boardId: string, name: string, color: string) {
-  await requireUser();
-  const [row] = await db.insert(labels).values({ boardId, name: name || null, color }).returning();
+  const user = await requireUser();
+  idSchema.parse(boardId);
+  labelColorSchema.parse(color);
+  const cleanName = labelNameSchema.parse(name) || null;
+  await requireBoardAccess(boardId, user.id);
+  const [row] = await db.insert(labels).values({ boardId, name: cleanName, color }).returning();
   await log(boardId, "add_label", `Membuat label "${name || color}"`);
   revalidatePath(`/b/${boardId}`);
   return row;
 }
 
 export async function toggleCardLabel(cardId: string, labelId: string, boardId: string) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(cardId); idSchema.parse(labelId); idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
   const all = await db.select().from(cardLabels);
   const has = all.some((r) => r.cardId === cardId && r.labelId === labelId);
   if (has) {
@@ -38,40 +46,52 @@ export async function toggleCardLabel(cardId: string, labelId: string, boardId: 
 
 // ── CHECKLIST ──
 export async function createChecklist(cardId: string, boardId: string, title: string) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(cardId); idSchema.parse(boardId);
+  const clean = checklistTitleSchema.parse(title);
+  await requireBoardAccess(boardId, user.id);
   const existing = await db.select().from(checklists).where(eq(checklists.cardId, cardId));
   const pos = existing.length ? Math.max(...existing.map((c) => c.position)) + 1000 : 1000;
-  const [row] = await db.insert(checklists).values({ cardId, title, position: pos }).returning();
-  await log(boardId, "add_checklist", `Menambah checklist "${title}"`);
+  const [row] = await db.insert(checklists).values({ cardId, title: clean, position: pos }).returning();
+  await log(boardId, "add_checklist", `Menambah checklist "${clean}"`);
   revalidatePath(`/b/${boardId}`);
   return row;
 }
 
 export async function addChecklistItem(checklistId: string, boardId: string, title: string) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(checklistId); idSchema.parse(boardId);
+  const clean = checklistItemTitleSchema.parse(title);
+  await requireBoardAccess(boardId, user.id);
   const existing = await db.select().from(checklistItems).where(eq(checklistItems.checklistId, checklistId));
   const pos = existing.length ? Math.max(...existing.map((c) => c.position)) + 1000 : 1000;
-  const [row] = await db.insert(checklistItems).values({ checklistId, title, position: pos }).returning();
-  await log(boardId, "update_checklist", `Menambah item "${title}"`);
+  const [row] = await db.insert(checklistItems).values({ checklistId, title: clean, position: pos }).returning();
+  await log(boardId, "update_checklist", `Menambah item "${clean}"`);
   revalidatePath(`/b/${boardId}`);
   return row;
 }
 
 export async function toggleChecklistItem(itemId: string, boardId: string, isCompleted: boolean) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(itemId); idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
   await db.update(checklistItems).set({ isCompleted }).where(eq(checklistItems.id, itemId));
   await log(boardId, "update_checklist", isCompleted ? "Mencentang item" : "Membuka item");
   revalidatePath(`/b/${boardId}`);
 }
 
 export async function deleteChecklistItem(itemId: string, boardId: string) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(itemId); idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
   await db.delete(checklistItems).where(eq(checklistItems.id, itemId));
   revalidatePath(`/b/${boardId}`);
 }
 
 export async function deleteChecklist(checklistId: string, boardId: string) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(checklistId); idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
   await db.delete(checklists).where(eq(checklists.id, checklistId));
   await log(boardId, "update_checklist", "Menghapus checklist");
   revalidatePath(`/b/${boardId}`);
@@ -80,8 +100,10 @@ export async function deleteChecklist(checklistId: string, boardId: string) {
 // ── COMMENTS ──
 export async function addComment(cardId: string, boardId: string, text: string) {
   const user = await requireUser();
-  if (!text.trim()) throw new Error("Empty");
-  const [row] = await db.insert(comments).values({ cardId, userId: user.id, text: text.trim() }).returning();
+  idSchema.parse(cardId); idSchema.parse(boardId);
+  const clean = commentTextSchema.parse(text);
+  await requireBoardAccess(boardId, user.id);
+  const [row] = await db.insert(comments).values({ cardId, userId: user.id, text: clean }).returning();
   await db.insert(activityLogs).values({ boardId, userId: user.id, actionType: "add_comment", details: text.slice(0, 120) });
   revalidatePath(`/b/${boardId}`);
   return row;
@@ -89,7 +111,9 @@ export async function addComment(cardId: string, boardId: string, text: string) 
 
 // ── CARD MEMBERS ──
 export async function toggleCardMember(cardId: string, memberUserId: string, boardId: string) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(cardId); idSchema.parse(memberUserId); idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
   const all = await db.select().from(cardMembers);
   const has = all.some((r) => r.cardId === cardId && r.userId === memberUserId);
   if (has) {
@@ -103,7 +127,9 @@ export async function toggleCardMember(cardId: string, memberUserId: string, boa
 }
 
 export async function getBoardMembers(boardId: string) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
   const [board] = await db.select().from(boards).where(eq(boards.id, boardId)).limit(1);
   if (!board) return [];
   // members = boardMembers + workspaceMembers + owner
@@ -121,6 +147,9 @@ export async function getBoardMembers(boardId: string) {
 // ── BOARD MEMBERS ──
 export async function inviteBoardMember(boardId: string, email: string) {
   const actor = await requireUser();
+  idSchema.parse(boardId);
+  const cleanEmail = emailSchema.parse(email);
+  await requireBoardAccess(boardId, actor.id);
   const [user] = await db.select().from(users).where(eq(users.email, email.trim().toLowerCase())).limit(1);
   if (!user) throw new Error("User dengan email tersebut tidak ditemukan — minta mereka daftar dulu");
   const existing = await db.select().from(boardMembers).where(eq(boardMembers.boardId, boardId));
@@ -134,7 +163,10 @@ export async function inviteBoardMember(boardId: string, email: string) {
 // ── WORKSPACE INVITE ──
 export async function inviteWorkspaceMember(workspaceId: string, email: string) {
   const actor = await requireUser();
-  const [user] = await db.select().from(users).where(eq(users.email, email.trim().toLowerCase())).limit(1);
+  idSchema.parse(workspaceId);
+  const cleanEmail = emailSchema.parse(email);
+  await requireWorkspaceAccess(workspaceId, actor.id);
+  const [user] = await db.select().from(users).where(eq(users.email, cleanEmail)).limit(1);
   if (!user) throw new Error("User tidak ditemukan — minta mereka daftar dulu");
   const existing = await db.select().from(workspaceMembers).where(eq(workspaceMembers.workspaceId, workspaceId));
   if (existing.some((m) => m.userId === user.id)) throw new Error("Sudah menjadi anggota workspace");
@@ -146,17 +178,20 @@ export async function inviteWorkspaceMember(workspaceId: string, email: string) 
 // ── ATTACHMENTS (link) ──
 export async function addAttachment(cardId: string, boardId: string, url: string, name: string) {
   const user = await requireUser();
-  if (!url.trim() || !name.trim()) throw new Error("URL dan nama wajib");
-  // validate URL
-  try { new URL(url); } catch { throw new Error("URL tidak valid"); }
-  const [row] = await db.insert(attachments).values({ cardId, userId: user.id, url: url.trim(), name: name.trim() }).returning();
-  await log(boardId, "update_card", `Menambah lampiran "${name.trim()}"`);
+  idSchema.parse(cardId); idSchema.parse(boardId);
+  const cleanUrl = attachmentUrlSchema.parse(url);
+  const cleanName = attachmentNameSchema.parse(name);
+  await requireBoardAccess(boardId, user.id);
+  const [row] = await db.insert(attachments).values({ cardId, userId: user.id, url: cleanUrl, name: cleanName }).returning();
+  await log(boardId, "update_card", `Menambah lampiran "${cleanName}"`);
   revalidatePath(`/b/${boardId}`);
   return row;
 }
 
 export async function deleteAttachment(attachmentId: string, boardId: string) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(attachmentId); idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
   await db.delete(attachments).where(eq(attachments.id, attachmentId));
   revalidatePath(`/b/${boardId}`);
 }

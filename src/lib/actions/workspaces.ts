@@ -4,12 +4,15 @@ import { workspaces, workspaceMembers } from "@/db/schema";
 import { requireUser } from "@/lib/auth-helpers";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { workspaceNameSchema, workspaceDescSchema, emailSchema } from "@/lib/validators";
+import { requireWorkspaceAccess } from "@/lib/access";
 
 export async function createWorkspace(formData: FormData) {
   const user = await requireUser();
-  const name = String(formData.get("name") || "").trim();
-  const description = String(formData.get("description") || "").trim();
-  if (!name) throw new Error("Nama workspace wajib");
+  const rawName = String(formData.get("name") || "");
+  const rawDesc = String(formData.get("description") || "");
+  const name = workspaceNameSchema.parse(rawName);
+  const description = workspaceDescSchema.parse(rawDesc) || "";
   const [ws] = await db.insert(workspaces).values({ name, description: description || null, ownerId: user.id }).returning();
   await db.insert(workspaceMembers).values({ workspaceId: ws.id, userId: user.id, role: "admin" });
   revalidatePath("/boards");

@@ -4,6 +4,8 @@ import { lists, cards, activityLogs } from "@/db/schema";
 import { requireUser } from "@/lib/auth-helpers";
 import { eq, asc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { listTitleSchema, idSchema } from "@/lib/validators";
+import { requireBoardAccess } from "@/lib/access";
 
 function nextPosition(items: { position: number }[]) {
   if (items.length === 0) return 1000;
@@ -11,39 +13,52 @@ function nextPosition(items: { position: number }[]) {
 }
 
 export async function createList(boardId: string, title: string) {
-  await requireUser();
-  if (!title.trim()) throw new Error("Title required");
+  const user = await requireUser();
+  idSchema.parse(boardId);
+  const clean = listTitleSchema.parse(title);
+  await requireBoardAccess(boardId, user.id);
   const existing = await db.select().from(lists).where(eq(lists.boardId, boardId));
   const pos = nextPosition(existing);
-  const [row] = await db.insert(lists).values({ boardId, title: title.trim(), position: pos }).returning();
-  await log(boardId, "create_list", `Membuat daftar "${title.trim()}"`);
+  const [row] = await db.insert(lists).values({ boardId, title: clean, position: pos }).returning();
+  await log(boardId, "create_list", `Membuat daftar "${clean}"`);
   revalidatePath(`/b/${boardId}`);
   return row;
 }
 
 export async function updateListTitle(listId: string, boardId: string, title: string) {
-  await requireUser();
-  await db.update(lists).set({ title }).where(eq(lists.id, listId));
+  const user = await requireUser();
+  idSchema.parse(listId); idSchema.parse(boardId);
+  const clean = listTitleSchema.parse(title);
+  await requireBoardAccess(boardId, user.id);
+  await db.update(lists).set({ title: clean }).where(eq(lists.id, listId));
+  title = clean;
   await log(boardId, "update_list", `Mengganti judul daftar menjadi "${title}"`);
   revalidatePath(`/b/${boardId}`);
 }
 
 export async function deleteList(listId: string, boardId: string) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(listId); idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
   await db.delete(lists).where(eq(lists.id, listId));
   await log(boardId, "delete_list", "Menghapus daftar");
   revalidatePath(`/b/${boardId}`);
 }
 
 export async function archiveList(listId: string, boardId: string, archived: boolean) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(listId); idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
   await db.update(lists).set({ isArchived: archived }).where(eq(lists.id, listId));
   await log(boardId, archived ? "delete_list" : "update_list", archived ? "Mengarsipkan daftar" : "Membuka arsip daftar");
   revalidatePath(`/b/${boardId}`);
 }
 
 export async function reorderLists(boardId: string, orderedIds: string[]) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(boardId);
+  orderedIds.forEach((id) => idSchema.parse(id));
+  await requireBoardAccess(boardId, user.id);
   for (let i = 0; i < orderedIds.length; i++) {
     await db.update(lists).set({ position: (i + 1) * 1000 }).where(eq(lists.id, orderedIds[i]));
   }
@@ -52,7 +67,9 @@ export async function reorderLists(boardId: string, orderedIds: string[]) {
 }
 
 export async function copyList(listId: string, boardId: string) {
-  await requireUser();
+  const user = await requireUser();
+  idSchema.parse(listId); idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
   const [src] = await db.select().from(lists).where(eq(lists.id, listId)).limit(1);
   if (!src) throw new Error("List not found");
   const existing = await db.select().from(lists).where(eq(lists.boardId, boardId));
