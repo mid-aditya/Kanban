@@ -8,6 +8,8 @@ import { hasWorkspaceAccess } from "@/lib/access";
 import { getWorkspaceMembers } from "@/lib/actions/workspaces";
 import { WorkspaceSettings } from "@/components/workspace/workspace-settings";
 
+export const dynamic = "force-dynamic";
+
 export default async function WorkspacePage({ params }: { params: Promise<{ workspaceId: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");

@@ -10,6 +10,7 @@ const nextConfig = {
   },
   // PGlite membawa WASM + fs — jangan di-bundle webpack, biarkan Node yang load
   serverExternalPackages: ["@electric-sql/pglite", "@electric-sql/pglite-tools"],
+  // Mutlak: jangan prerender halaman yang butuh DB — WASM PGlite abort di Windows saat collect page data
   experimental: { serverActions: { allowedOrigins: ["*"] } },
   webpack: (config) => {
     config.experiments = { ...config.experiments, asyncWebAssembly: true, layers: true };

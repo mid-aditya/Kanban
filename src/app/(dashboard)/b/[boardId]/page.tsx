@@ -1,5 +1,7 @@
 import { db } from "@/db";
 import { boards, lists, cards, labels, cardLabels, checklists, checklistItems, comments, activityLogs, users, cardMembers, attachments, boardMembers, workspaceMembers, workspaces } from "@/db/schema";
+
+export const dynamic = "force-dynamic";
 import { eq, asc, inArray } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
