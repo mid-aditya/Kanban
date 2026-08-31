@@ -292,8 +292,8 @@ export function BoardCanvas({ board, lists: initialLists, labels, activities, bo
           labels={labels}
           activities={activities}
           boardMembers={boardMembers}
-          onClose={() => setSelectedCard(null)}
-          onUpdate={(updated) => {
+          onCloseAction={() => setSelectedCard(null)}
+          onUpdateAction={(updated) => {
             setLists((prev: any) => prev.map((l: any) => ({ ...l, cards: l.cards.map((c: any) => (c.id === updated.id ? { ...c, ...updated } : c)) })));
             setSelectedCard((prev: any) => (prev ? { ...prev, ...updated } : null));
           }}

@@ -21,6 +21,8 @@
         "name": "next"
       }
     ],
+
+    "types": [],
     "paths": {
       "@/*": [
         "./src/*"
