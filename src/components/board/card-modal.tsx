@@ -13,8 +13,8 @@ import { createLabel, toggleCardLabel, createChecklist, addChecklistItem, toggle
 const LABEL_COLORS = ["#61bd4f", "#f2d600", "#ff9f1a", "#eb5a46", "#c377e0", "#0079bf", "#00b8d9", "#51e898", "#ff78cb", "#344563"];
 const COVERS = ["", "#61bd4f", "#f2d600", "#ff9f1a", "#eb5a46", "#c377e0", "#0079bf", "#00b8d9", "#51e898", "#344563"];
 
-export function CardModal({ card, boardId, labels, activities, boardMembers, onClose, onUpdate }: {
-  card: any; boardId: string; labels: any[]; activities: any[]; boardMembers: any[]; onClose: () => void; onUpdate: (d: any) => void;
+export function CardModal({ card, boardId, labels, activities, boardMembers, onCloseAction, onUpdateAction }: {
+  card: any; boardId: string; labels: any[]; activities: any[]; boardMembers: any[]; onCloseAction: () => void; onUpdateAction: (d: any) => void;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -43,18 +43,18 @@ export function CardModal({ card, boardId, labels, activities, boardMembers, onC
 
   async function saveTitle() {
     if (!title.trim() || title === card.title) { setEditingTitle(false); return; }
-    onUpdate({ title: title.trim() });
+    onUpdateAction({ title: title.trim() });
     setEditingTitle(false);
     startTransition(async () => { await updateCard(card.id, boardId, { title: title.trim() }); router.refresh(); });
   }
   async function saveDesc() {
-    onUpdate({ description: desc || null });
+    onUpdateAction({ description: desc || null });
     setEditingDesc(false);
     startTransition(async () => { await updateCard(card.id, boardId, { description: desc || null }); router.refresh(); });
   }
   async function saveDueDate() {
     const d = dueDate ? new Date(dueDate) : null;
-    onUpdate({ dueDate: d });
+    onUpdateAction({ dueDate: d });
     startTransition(async () => { await updateCard(card.id, boardId, { dueDate: d as any }); router.refresh(); });
   }
 
@@ -64,11 +64,11 @@ export function CardModal({ card, boardId, labels, activities, boardMembers, onC
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto p-4 md:p-8">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onCloseAction} />
       <div className="relative bg-[#f1f2f4] rounded-xl w-full max-w-[768px] shadow-2xl overflow-hidden z-10 my-8">
         {card.coverColor && <div className="h-20 w-full" style={{ background: card.coverColor }} />}
         {card.isArchived && <div className="bg-[#ffebe6] text-[#ae2a19] text-xs font-medium px-4 py-2 flex items-center gap-2"><Archive className="h-3.5 w-3.5" /> Kartu ini diarsipkan</div>}
-        <button onClick={onClose} className="absolute right-3 top-3 p-1.5 rounded-full bg-black/10 hover:bg-black/20 text-[#172b4d] z-20">
+        <button onClick={onCloseAction} className="absolute right-3 top-3 p-1.5 rounded-full bg-black/10 hover:bg-black/20 text-[#172b4d] z-20">
           <X className="h-5 w-5" />
         </button>
 
@@ -118,7 +118,7 @@ export function CardModal({ card, boardId, labels, activities, boardMembers, onC
                     <p className="text-xs font-semibold text-[#44546f] mb-1">Due date</p>
                     <label className="flex items-center gap-2 bg-white border rounded px-2 py-1.5 text-sm">
                       <input type="checkbox" checked={!!card.isCompleted} onChange={async (e) => {
-                        onUpdate({ isCompleted: e.target.checked });
+                        onUpdateAction({ isCompleted: e.target.checked });
                         startTransition(async () => { await updateCard(card.id, boardId, { isCompleted: e.target.checked }); router.refresh(); });
                       }} />
                       <Clock className="h-4 w-4" />
@@ -285,7 +285,7 @@ export function CardModal({ card, boardId, labels, activities, boardMembers, onC
                           <input type="checkbox" checked={!!active} onChange={async () => {
                             const isAdd = !active;
                             // optimistic
-                            onUpdate({ members: isAdd ? [...(card.members ?? []), m] : (card.members ?? []).filter((x: any) => x.id !== m.id) });
+                            onUpdateAction({ members: isAdd ? [...(card.members ?? []), m] : (card.members ?? []).filter((x: any) => x.id !== m.id) });
                             await toggleCardMember(card.id, m.id, boardId); router.refresh();
                           }} />
                           <img src={m.image ?? `https://api.dicebear.com/7.x/initials/svg?seed=${m.name ?? m.email}`} alt="" className="h-6 w-6 rounded-full object-cover" />
@@ -335,7 +335,7 @@ export function CardModal({ card, boardId, labels, activities, boardMembers, onC
                 {showDates && (
                   <div className="bg-white rounded-lg border shadow p-3 space-y-2">
                     <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!card.isCompleted} onChange={(e) => onUpdate({ isCompleted: e.target.checked })} /> Tandai selesai</label>
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!card.isCompleted} onChange={(e) => onUpdateAction({ isCompleted: e.target.checked })} /> Tandai selesai</label>
                     <Button size="sm" className="w-full" onClick={saveDueDate}>Simpan</Button>
                   </div>
                 )}
@@ -361,7 +361,7 @@ export function CardModal({ card, boardId, labels, activities, boardMembers, onC
                     <p className="text-xs font-semibold">Warna cover</p>
                     <div className="grid grid-cols-5 gap-1.5">
                       {COVERS.map((c) => (
-                        <button key={c || "none"} onClick={async () => { onUpdate({ coverColor: c || null }); await updateCard(card.id, boardId, { coverColor: c || null }); router.refresh(); }} className={`h-8 rounded-md border ${card.coverColor === c ? "ring-2 ring-[#0c66e4]" : ""}`} style={{ background: c || "#f1f2f4" }} title={c || "Tanpa cover"} />
+                        <button key={c || "none"} onClick={async () => { onUpdateAction({ coverColor: c || null }); await updateCard(card.id, boardId, { coverColor: c || null }); router.refresh(); }} className={`h-8 rounded-md border ${card.coverColor === c ? "ring-2 ring-[#0c66e4]" : ""}`} style={{ background: c || "#f1f2f4" }} title={c || "Tanpa cover"} />
                       ))}
                     </div>
                   </div>
@@ -372,9 +372,9 @@ export function CardModal({ card, boardId, labels, activities, boardMembers, onC
             <div>
               <p className="text-xs font-semibold text-[#44546f] mb-2">Aksi</p>
               <div className="space-y-1.5">
-                <button onClick={async () => { await copyCard(card.id, boardId); router.refresh(); onClose(); }} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><Copy className="h-4 w-4" /> Salin kartu</button>
-                <button onClick={async () => { await archiveCard(card.id, boardId, !card.isArchived); onUpdate({ isArchived: !card.isArchived }); router.refresh(); }} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><Archive className="h-4 w-4" /> {card.isArchived ? "Buka arsip" : "Arsipkan"}</button>
-                <button onClick={async () => { if (!confirm("Hapus kartu permanen?")) return; await deleteCard(card.id, boardId); router.refresh(); onClose(); }} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-red-100 rounded-md px-3 py-1.5 text-sm text-red-600"><Trash2 className="h-4 w-4" /> Hapus</button>
+                <button onClick={async () => { await copyCard(card.id, boardId); router.refresh(); onCloseAction(); }} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><Copy className="h-4 w-4" /> Salin kartu</button>
+                <button onClick={async () => { await archiveCard(card.id, boardId, !card.isArchived); onUpdateAction({ isArchived: !card.isArchived }); router.refresh(); }} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><Archive className="h-4 w-4" /> {card.isArchived ? "Buka arsip" : "Arsipkan"}</button>
+                <button onClick={async () => { if (!confirm("Hapus kartu permanen?")) return; await deleteCard(card.id, boardId); router.refresh(); onCloseAction(); }} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-red-100 rounded-md px-3 py-1.5 text-sm text-red-600"><Trash2 className="h-4 w-4" /> Hapus</button>
               </div>
             </div>
           </div>

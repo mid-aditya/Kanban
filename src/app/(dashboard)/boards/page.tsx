@@ -1,5 +1,7 @@
 import { db } from "@/db";
 import { boards, workspaces, workspaceMembers } from "@/db/schema";
+
+export const dynamic = "force-dynamic";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import Link from "next/link";

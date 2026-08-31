@@ -66,7 +66,7 @@ export function Topbar() {
           )}
         </div>
         {showResults && (
-          <div className="absolute top-[44px] left-0 right-0 bg-white rounded-2xl shadow-2xl border border-black/10 overflow-hidden text-[#0A0A0A] max-h-[380px] overflow-auto">
+          <div className="absolute top-[44px] left-0 right-0 bg-white rounded-2xl shadow-2xl border border-black/10 text-[#0A0A0A] max-h-[380px] overflow-y-auto">
             <div className="px-3 py-2 border-b border-black/5 flex items-center justify-between">
               <span className="text-xs font-medium text-[#6B6B6B]">{searching ? "Mencari..." : globalResults.length ? `${globalResults.length} kartu ditemukan` : "Tidak ada hasil"}</span>
               <button onClick={() => setShowResults(false)} className="h-6 w-6 grid place-items-center rounded-full hover:bg-black/5"><X className="h-3.5 w-3.5" /></button>
