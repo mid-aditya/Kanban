@@ -1,14 +1,12 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { X, Tag, CheckSquare, Calendar, Palette, Copy, Trash2, MessageCircle, AlignLeft, Clock, Plus, Users, Paperclip, Archive, ExternalLink, Eye } from "lucide-react";
+import { X, Tag, CheckSquare, Calendar, Palette, Copy, Trash2, MessageCircle, AlignLeft, Clock, Plus, Users, Paperclip, Archive, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { updateCard, deleteCard, copyCard, archiveCard } from "@/lib/actions/cards";
 import { createLabel, toggleCardLabel, createChecklist, addChecklistItem, toggleChecklistItem, deleteChecklistItem, deleteChecklist, addComment, toggleCardMember, addAttachment, deleteAttachment } from "@/lib/actions/card-extras";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 
 const LABEL_COLORS = ["#61bd4f", "#f2d600", "#ff9f1a", "#eb5a46", "#c377e0", "#0079bf", "#00b8d9", "#51e898", "#ff78cb", "#344563"];
 const COVERS = ["", "#61bd4f", "#f2d600", "#ff9f1a", "#eb5a46", "#c377e0", "#0079bf", "#00b8d9", "#51e898", "#344563"];
@@ -39,9 +37,6 @@ export function CardModal({ card, boardId, labels, activities, boardMembers, onC
   const [attachmentName, setAttachmentName] = useState("");
   const [addingChecklistItemFor, setAddingChecklistItemFor] = useState<string | null>(null);
   const [newItemTitle, setNewItemTitle] = useState("");
-  const [descTab, setDescTab] = useState<"write" | "preview">("write");
-  const [uploading, setUploading] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   async function saveTitle() {
     if (!title.trim() || title === card.title) { setEditingTitle(false); return; }
@@ -144,30 +139,15 @@ export function CardModal({ card, boardId, labels, activities, boardMembers, onC
               </div>
               {editingDesc ? (
                 <div className="ml-8 space-y-2">
-                  <div className="flex gap-1 p-1 bg-[#f1f2f4] rounded-full w-fit">
-                    <button onClick={() => setDescTab("write")} className={`px-3 py-1 rounded-full text-xs font-medium ${descTab === "write" ? "bg-[#0A0A0A] text-white" : "text-[#626f86]"}`}>Write</button>
-                    <button onClick={() => setDescTab("preview")} className={`px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1 ${descTab === "preview" ? "bg-[#0A0A0A] text-white" : "text-[#626f86]"}`}><Eye className="h-3 w-3" /> Preview</button>
-                  </div>
-                  {descTab === "write" ? (
-                    <Textarea value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Deskripsi — Markdown didukung ( **bold**, *italic*, - list, [link](url) )..." rows={5} className="bg-white font-mono text-sm" autoFocus />
-                  ) : (
-                    <div className="bg-white border rounded-lg p-3 min-h-[96px] prose prose-sm max-w-none prose-p:my-1 prose-ul:my-1 prose-headings:my-2 text-[#172b4d]">
-                      {desc.trim() ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{desc}</ReactMarkdown> : <span className="text-[#626f86] text-sm">Tidak ada preview — tulis sesuatu di tab Write</span>}
-                    </div>
-                  )}
-                  <p className="text-[11px] text-[#626f86]">Markdown: **bold** *italic* `code` - list &gt; quote [link](url) | Pratinjau di tab Preview</p>
+                  <Textarea value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Deskripsi lebih detail..." rows={3} className="bg-white" autoFocus />
                   <div className="flex gap-2">
                     <Button size="sm" onClick={saveDesc}>Simpan</Button>
-                    <Button size="sm" variant="ghost" onClick={() => { setDesc(card.description ?? ""); setEditingDesc(false); setDescTab("write"); }}>Batal</Button>
+                    <Button size="sm" variant="ghost" onClick={() => { setDesc(card.description ?? ""); setEditingDesc(false); }}>Batal</Button>
                   </div>
                 </div>
               ) : (
-                <div onClick={() => setEditingDesc(true)} className={`ml-8 rounded-lg p-3 text-sm cursor-pointer ${card.description ? "bg-white border text-[#172b4d]" : "bg-[#091e420f] hover:bg-[#091e4224] text-[#172b4d]"}`}>
-                  {card.description ? (
-                    <div className="prose prose-sm max-w-none prose-p:my-1 prose-ul:my-1 prose-headings:my-2 text-[#172b4d]">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{card.description}</ReactMarkdown>
-                    </div>
-                  ) : "Tambah deskripsi lebih detail..."}
+                <div onClick={() => setEditingDesc(true)} className={`ml-8 rounded-lg p-3 text-sm cursor-pointer ${card.description ? "bg-white border text-[#172b4d] whitespace-pre-wrap" : "bg-[#091e420f] hover:bg-[#091e4224] text-[#172b4d]"}`}>
+                  {card.description || "Tambah deskripsi lebih detail..."}
                 </div>
               )}
             </div>
@@ -344,33 +324,10 @@ export function CardModal({ card, boardId, labels, activities, boardMembers, onC
 
                 <button onClick={() => setShowAttachment(!showAttachment)} className="w-full flex items-center gap-2 bg-[#091e420f] hover:bg-[#091e4224] rounded-md px-3 py-1.5 text-sm text-[#172b4d]"><Paperclip className="h-4 w-4" /> Attachment</button>
                 {showAttachment && (
-                  <form onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (uploading) return;
-                    let url = attachmentUrl.trim();
-                    let name = attachmentName.trim();
-                    if (selectedFile) {
-                      setUploading(true);
-                      try {
-                        const fd = new FormData(); fd.append("file", selectedFile);
-                        const res = await fetch("/api/upload", { method: "POST", body: fd });
-                        const data = await res.json();
-                        if (!res.ok) throw new Error(data.error || "Upload gagal");
-                        url = data.url; name = name || data.name;
-                      } catch (err: any) { alert(err.message); setUploading(false); return; }
-                      setUploading(false);
-                    }
-                    if (!url || !name) { alert("Pilih file atau isi URL & nama"); return; }
-                    await addAttachment(card.id, boardId, url, name);
-                    setAttachmentUrl(""); setAttachmentName(""); setSelectedFile(null); setShowAttachment(false); router.refresh();
-                  }} className="bg-white rounded-lg border shadow p-3 space-y-2">
-                    <label className="block text-xs font-medium text-[#44546f]">Upload file (max 10MB)</label>
-                    <Input type="file" onChange={(e) => { const f = e.target.files?.[0] ?? null; setSelectedFile(f); if (f && !attachmentName) setAttachmentName(f.name); }} className="h-9 text-xs" />
-                    {selectedFile && <p className="text-[11px] text-[#1f845a]">Siap upload: {selectedFile.name} ({(selectedFile.size/1024).toFixed(1)} KB)</p>}
-                    <div className="flex items-center gap-2 py-1"><span className="flex-1 h-px bg-black/10" /><span className="text-[11px] text-[#8A8A8A]">atau link manual</span><span className="flex-1 h-px bg-black/10" /></div>
+                  <form onSubmit={async (e) => { e.preventDefault(); if (!attachmentUrl.trim() || !attachmentName.trim()) return; await addAttachment(card.id, boardId, attachmentUrl.trim(), attachmentName.trim()); setAttachmentUrl(""); setAttachmentName(""); setShowAttachment(false); router.refresh(); }} className="bg-white rounded-lg border shadow p-3 space-y-2">
                     <Input placeholder="Nama file / judul" value={attachmentName} onChange={(e) => setAttachmentName(e.target.value)} className="h-8 text-sm" />
                     <Input placeholder="https://..." value={attachmentUrl} onChange={(e) => setAttachmentUrl(e.target.value)} className="h-8 text-sm" />
-                    <Button size="sm" type="submit" className="w-full" disabled={uploading}>{uploading ? "Mengupload..." : selectedFile ? "Upload & tambah" : "Tambah lampiran"}</Button>
+                    <Button size="sm" type="submit" className="w-full">Tambah lampiran</Button>
                   </form>
                 )}
 

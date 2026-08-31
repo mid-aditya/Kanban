@@ -9,12 +9,12 @@ import { moveCard } from "@/lib/actions/cards";
 import { useBoardStore } from "@/store/board-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Star, Archive, Copy, Trash2, MoreHorizontal, X, Filter as FilterIcon, EyeOff, ArrowUpDown, Globe, Lock } from "lucide-react";
-import { updateBoardTitle, deleteBoard, archiveBoard, toggleStarBoard, copyBoard, updateBoardVisibility } from "@/lib/actions/boards";
+import { Star, Archive, Copy, Trash2, MoreHorizontal, X, Filter as FilterIcon, EyeOff, ArrowUpDown } from "lucide-react";
+import { updateBoardTitle, deleteBoard, archiveBoard, toggleStarBoard, copyBoard } from "@/lib/actions/boards";
 import { inviteBoardMember } from "@/lib/actions/card-extras";
 
 type Props = {
-  board: { id: string; title: string; imageFullUrl: string | null; imageThumbUrl: string | null; isStarred: boolean; isArchived: boolean; visibility: "private" | "public" };
+  board: { id: string; title: string; imageFullUrl: string | null; imageThumbUrl: string | null; isStarred: boolean; isArchived: boolean };
   lists: any[];
   labels: any[];
   activities: any[];
@@ -183,11 +183,6 @@ export function BoardCanvas({ board, lists: initialLists, labels, activities, bo
                   <Input value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="Email anggota" className="h-8 text-xs flex-1" />
                   <Button size="sm" className="h-8" onClick={async () => { try { await inviteBoardMember(board.id, inviteEmail.trim()); setInviteEmail(""); router.refresh(); } catch (e: any) { alert(e.message); } }}>Undang</Button>
                 </div>
-                <div className="flex items-center justify-between px-3 py-2 bg-[#F1F2F4] rounded-xl">
-                  <span className="text-xs font-medium flex items-center gap-1.5">{board.visibility === "public" ? <><Globe className="h-3.5 w-3.5" /> Publik</> : <><Lock className="h-3.5 w-3.5" /> Privat</>}</span>
-                  <button onClick={async () => { const next = board.visibility === "public" ? "private" : "public"; await updateBoardVisibility(board.id, next as any); router.refresh(); }} className="text-xs font-medium px-2.5 py-1 rounded-full bg-[#0A0A0A] text-white">{board.visibility === "public" ? "Jadikan privat" : "Jadikan publik"}</button>
-                </div>
-                <p className="text-[11px] text-[#8A8A8A] px-1">{board.visibility === "public" ? "Siapa pun dengan link bisa melihat (akses cek via hasBoardAccess)." : "Hanya anggota workspace/papan yang bisa akses."}</p>
                 <button onClick={async () => { setMenuOpen(false); await copyBoard(board.id); router.refresh(); }} className="w-full text-left px-3 py-2 text-sm hover:bg-[#FCFCF9] rounded-lg flex gap-2"><Copy className="h-4 w-4" /> Salin papan</button>
                 <button onClick={async () => { setMenuOpen(false); await archiveBoard(board.id, !board.isArchived); router.refresh(); }} className="w-full text-left px-3 py-2 text-sm hover:bg-[#FCFCF9] rounded-lg flex gap-2">
                   <Archive className="h-4 w-4" /> {board.isArchived ? "Buka arsip" : "Arsipkan papan"}
