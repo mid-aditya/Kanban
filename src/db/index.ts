@@ -4,12 +4,13 @@ import * as schema from "./schema";
 import fs from "fs";
 import path from "path";
 
-// ── PGlite di Windows + Next build rawan Aborted() kalau di-init top-level sync ──
+// PGlite di Windows + Next build rawan Aborted() kalau di-init top-level sync.
 // Solusi: lazy singleton, tahan WASM sampai query pertama, fallback memory saat build.
 const globalForPGlite = globalThis as unknown as {
   __pglite?: PGlite;
   __db?: ReturnType<typeof drizzle>;
   __pgliteReady?: Promise<void>;
+  __pgliteHooksRegistered?: boolean;
 };
 
 function ensureDataDir() {
@@ -24,25 +25,44 @@ function getClient(): PGlite {
   if (globalForPGlite.__pglite) return globalForPGlite.__pglite;
 
   const dataDir = ensureDataDir();
-  // PGlite kelola folder sendiri — pakai folder, bukan file .db ("kanban.db" sebagai file bikin WASM abort di Windows)
+  // PGlite kelola folder sendiri (pakai folder, bukan file .db agar WASM stabil di Windows)
   const dbPath = path.join(dataDir, "kanban");
   const isBuild = process.env.NEXT_PHASE === "phase-production-build";
 
   let client: PGlite;
   try {
-    // Saat `next build` (prerender) jangan pakai FS persistence — pakai in-memory biar tidak Aborted
+    // Saat `next build` (prerender) jangan pakai FS persistence, pakai in-memory agar tidak Aborted
     client = isBuild ? new PGlite() : new PGlite(dbPath);
   } catch (e) {
-    console.error("[PGlite] init failed at", dbPath, "— fallback to memory", e);
+    console.error("[PGlite] init failed at", dbPath, "fallback to memory", e);
     client = new PGlite();
   }
 
-  // PGlite butuh waitReady sebelum query pertama; simpan promise biar tidak race
+  // PGlite butuh waitReady sebelum query pertama; simpan promise agar tidak race
   if ((client as any).waitReady) {
     globalForPGlite.__pgliteReady = (client as any).waitReady.catch((err: unknown) => {
       console.error("[PGlite] waitReady failed", err);
     });
-    // Jangan await di sini (top-level sync) — biarkan query berikutnya menunggu via proxy jika perlu
+  }
+
+  if (!isBuild && !globalForPGlite.__pgliteHooksRegistered) {
+    globalForPGlite.__pgliteHooksRegistered = true;
+    const shutdown = () => {
+      const active = globalForPGlite.__pglite;
+      if (!active) return;
+      globalForPGlite.__pglite = undefined;
+      globalForPGlite.__db = undefined;
+      Promise.resolve(active.close?.()).catch(() => {});
+    };
+    process.once("beforeExit", shutdown);
+    process.once("SIGINT", () => {
+      shutdown();
+      process.exit(0);
+    });
+    process.once("SIGTERM", () => {
+      shutdown();
+      process.exit(0);
+    });
   }
 
   globalForPGlite.__pglite = client;
