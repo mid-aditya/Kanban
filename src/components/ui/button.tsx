@@ -3,32 +3,37 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-50",
   {
     variants: {
       variant: {
-        default: "bg-[#0c66e4] text-white hover:bg-[#0055cc]",
-        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        trello: "bg-[#0c66e4] text-white hover:bg-[#0055cc] shadow-sm",
+        default: "bg-terracotta text-terracotta-ink hover:bg-terracotta-hover active:opacity-95",
+        ink: "bg-ink text-canvas hover:opacity-90 active:opacity-85",
+        destructive: "bg-danger text-white hover:opacity-90",
+        outline: "border border-border-strong/50 bg-surface text-ink hover:bg-recessed",
+        secondary: "bg-recessed text-ink hover:bg-border-subtle/70",
+        ghost: "text-ink hover:bg-recessed",
+        trello: "bg-terracotta text-terracotta-ink hover:bg-terracotta-hover",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-md px-3",
-        lg: "h-10 rounded-md px-8",
-        icon: "h-9 w-9",
+        default: "min-h-[40px] px-4 py-2",
+        sm: "min-h-[34px] rounded-lg px-3 text-xs",
+        lg: "min-h-[44px] rounded-lg px-6 text-sm",
+        icon: "h-10 w-10",
       },
     },
     defaultVariants: { variant: "default", size: "default" },
   }
 );
 
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {}
+export interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+    VariantProps<typeof buttonVariants> {}
 
-const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ className, variant, size, ...props }, ref) => (
-  <button ref={ref} className={cn(buttonVariants({ variant, size, className }))} {...props} />
-));
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant, size, type = "button", ...props }, ref) => (
+    <button ref={ref} type={type} className={cn(buttonVariants({ variant, size, className }))} {...props} />
+  )
+);
 Button.displayName = "Button";
 export { Button, buttonVariants };

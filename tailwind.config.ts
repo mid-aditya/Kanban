@@ -6,11 +6,25 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        display: ["var(--font-display)", "serif"],
+        display: ["var(--font-display)", "Georgia", "serif"],
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "monospace"],
       },
       colors: {
+        canvas: "var(--bg-canvas)",
+        surface: "var(--bg-surface)",
+        recessed: "var(--bg-recessed)",
+        "border-subtle": "var(--border-subtle)",
+        "border-strong": "var(--border-strong)",
+        ink: "var(--ink-primary)",
+        "ink-muted": "var(--ink-secondary)",
+        terracotta: "var(--accent-primary)",
+        "terracotta-hover": "var(--accent-hover)",
+        "terracotta-ink": "var(--accent-ink)",
+        olive: "var(--positive)",
+        "olive-ink": "var(--positive-ink)",
+        danger: "var(--danger)",
+        "danger-bg": "var(--danger-bg)",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
@@ -23,15 +37,14 @@ const config: Config = {
         destructive: { DEFAULT: "hsl(var(--destructive))", foreground: "hsl(var(--destructive-foreground))" },
         card: { DEFAULT: "hsl(var(--card))", foreground: "hsl(var(--card-foreground))" },
         popover: { DEFAULT: "hsl(var(--popover))", foreground: "hsl(var(--popover-foreground))" },
-        ink: "#0A0A0A",
-        paper: "#FCFCF9",
-        mustard: "#E8B44A",
-        clay: "#D96B4C",
-        forest: "#1A3A2F",
       },
-      borderRadius: { lg: "var(--radius)", md: "calc(var(--radius) - 2px)", sm: "calc(var(--radius) - 4px)" }
-    }
+      borderRadius: {
+        lg: "var(--radius)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
+      },
+    },
   },
-  plugins: []
+  plugins: [],
 };
 export default config;

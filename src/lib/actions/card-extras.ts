@@ -106,9 +106,32 @@ export async function addComment(cardId: string, boardId: string, text: string) 
   const clean = commentTextSchema.parse(text);
   await requireBoardAccess(boardId, user.id);
   const [row] = await db.insert(comments).values({ cardId, userId: user.id, text: clean }).returning();
-  await db.insert(activityLogs).values({ boardId, userId: user.id, actionType: "add_comment", details: text.slice(0, 120) });
+  await db.insert(activityLogs).values({ boardId, userId: user.id, actionType: "add_comment", details: clean.slice(0, 120) });
   revalidatePath(`/b/${boardId}`);
   return row;
+}
+
+export async function updateComment(commentId: string, boardId: string, text: string) {
+  const user = await requireUser();
+  idSchema.parse(commentId); idSchema.parse(boardId);
+  const clean = commentTextSchema.parse(text);
+  await requireBoardAccess(boardId, user.id);
+  const [existing] = await db.select().from(comments).where(eq(comments.id, commentId)).limit(1);
+  if (!existing) throw new Error("Komentar tidak ditemukan");
+  if (existing.userId !== user.id) throw new Error("Hanya penulis yang dapat mengedit komentar ini");
+  await db.update(comments).set({ text: clean }).where(eq(comments.id, commentId));
+  revalidatePath(`/b/${boardId}`);
+}
+
+export async function deleteComment(commentId: string, boardId: string) {
+  const user = await requireUser();
+  idSchema.parse(commentId); idSchema.parse(boardId);
+  await requireBoardAccess(boardId, user.id);
+  const [existing] = await db.select().from(comments).where(eq(comments.id, commentId)).limit(1);
+  if (!existing) throw new Error("Komentar tidak ditemukan");
+  if (existing.userId !== user.id) throw new Error("Hanya penulis yang dapat menghapus komentar ini");
+  await db.delete(comments).where(eq(comments.id, commentId));
+  revalidatePath(`/b/${boardId}`);
 }
 
 // ── CARD MEMBERS ──
@@ -153,7 +176,7 @@ export async function inviteBoardMember(boardId: string, email: string) {
   const cleanEmail = emailSchema.parse(email);
   await requireBoardAccess(boardId, actor.id);
   const [user] = await db.select().from(users).where(eq(users.email, email.trim().toLowerCase())).limit(1);
-  if (!user) throw new Error("User dengan email tersebut tidak ditemukan — minta mereka daftar dulu");
+  if (!user) throw new Error("User dengan email tersebut tidak ditemukan. Minta mereka daftar dulu.");
   const existing = await db.select().from(boardMembers).where(eq(boardMembers.boardId, boardId));
   if (existing.some((m) => m.userId === user.id)) throw new Error("Sudah menjadi anggota papan");
   await db.insert(boardMembers).values({ boardId, userId: user.id, role: "member" });
@@ -169,7 +192,7 @@ export async function inviteWorkspaceMember(workspaceId: string, email: string) 
   const cleanEmail = emailSchema.parse(email);
   await requireWorkspaceAccess(workspaceId, actor.id);
   const [user] = await db.select().from(users).where(eq(users.email, cleanEmail)).limit(1);
-  if (!user) throw new Error("User tidak ditemukan — minta mereka daftar dulu");
+  if (!user) throw new Error("User tidak ditemukan. Minta mereka daftar dulu.");
   const existing = await db.select().from(workspaceMembers).where(eq(workspaceMembers.workspaceId, workspaceId));
   if (existing.some((m) => m.userId === user.id)) throw new Error("Sudah menjadi anggota workspace");
   await db.insert(workspaceMembers).values({ workspaceId, userId: user.id, role: "member" });
@@ -226,18 +249,51 @@ export async function deleteAttachment(attachmentId: string, boardId: string) {
 
 // ── GLOBAL SEARCH (server, lintas board) ──
 export async function searchCards(query: string, opts?: { boardId?: string }) {
-  await requireUser();
+  const user = await requireUser();
   const q = query.trim();
   if (!q) return [];
-  // For PGlite, ilike works; fallback to simple in-memory filter if needed
-  // Search in cards title/description
-  const allCards = await db.select().from(cards);
+  const [allCards, allLists, allBoards, allWs, wsMembers, bMembers] = await Promise.all([
+    db.select().from(cards),
+    db.select().from(lists),
+    db.select().from(boards),
+    db.select().from(workspaces),
+    db.select().from(workspaceMembers),
+    db.select().from(boardMembers),
+  ]);
+
+  const allowedWs = new Set([
+    ...allWs.filter((w) => w.ownerId === user.id).map((w) => w.id),
+    ...wsMembers.filter((m) => m.userId === user.id).map((m) => m.workspaceId),
+  ]);
+  const allowedBoardIds = new Set([
+    ...allBoards.filter((b) => allowedWs.has(b.workspaceId) || b.visibility === "public").map((b) => b.id),
+    ...bMembers.filter((m) => m.userId === user.id).map((m) => m.boardId),
+  ]);
+
+  const boardById = new Map(allBoards.map((b) => [b.id, b]));
+  const listById = new Map(allLists.map((l) => [l.id, l]));
+
   const lower = q.toLowerCase();
-  let filtered = allCards.filter((c) => !c.isArchived && (c.title.toLowerCase().includes(lower) || (c.description ?? "").toLowerCase().includes(lower)));
-  if (opts?.boardId) {
-    const boardLists = await db.select().from(lists).where(eq(lists.boardId, opts.boardId));
-    const listIds = new Set(boardLists.map((l) => l.id));
-    filtered = filtered.filter((c) => listIds.has(c.listId));
-  }
-  return filtered.slice(0, 20);
+  const filtered = allCards
+    .filter((c) => {
+      if (c.isArchived) return false;
+      const list = listById.get(c.listId);
+      if (!list || list.isArchived) return false;
+      if (!allowedBoardIds.has(list.boardId)) return false;
+      if (opts?.boardId && list.boardId !== opts.boardId) return false;
+      return c.title.toLowerCase().includes(lower) || (c.description ?? "").toLowerCase().includes(lower);
+    })
+    .slice(0, 20)
+    .map((c) => {
+      const list = listById.get(c.listId);
+      const board = list ? boardById.get(list.boardId) : undefined;
+      return {
+        ...c,
+        boardId: list?.boardId ?? null,
+        boardTitle: board?.title ?? "Papan",
+        listTitle: list?.title ?? "Daftar",
+      };
+    });
+
+  return filtered;
 }

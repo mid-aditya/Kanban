@@ -1,5 +1,5 @@
 import {
-  pgTable, uuid, varchar, text, timestamp, boolean, doublePrecision,
+  pgTable, uuid, varchar, text, timestamp, boolean, doublePrecision, integer,
   primaryKey, pgEnum, index,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
@@ -7,6 +7,7 @@ import { relations } from "drizzle-orm";
 // ── ENUMS ──
 export const visibilityEnum = pgEnum("visibility", ["private", "public"]);
 export const memberRoleEnum = pgEnum("member_role", ["admin", "member"]);
+export const cardPriorityEnum = pgEnum("card_priority", ["none", "low", "medium", "high", "urgent"]);
 export const actionTypeEnum = pgEnum("action_type", [
   "create_board", "update_board", "delete_board",
   "create_list", "update_list", "delete_list", "reorder_list",
@@ -78,6 +79,7 @@ export const boards = pgTable("board", {
   imageFullUrl: text("image_full_url"),
   imageLinkHTML: text("image_link_html"),
   imageUserName: varchar("image_user_name", { length: 255 }),
+  backgroundColor: varchar("background_color", { length: 32 }),
   visibility: visibilityEnum("visibility").default("private").notNull(),
   isStarred: boolean("is_starred").default(false).notNull(),
   isArchived: boolean("is_archived").default(false).notNull(),
@@ -90,6 +92,7 @@ export const lists = pgTable("list", {
   boardId: uuid("board_id").notNull().references(() => boards.id, { onDelete: "cascade" }),
   title: varchar("title", { length: 255 }).notNull(),
   position: doublePrecision("position").notNull(),
+  wipLimit: integer("wip_limit"),
   isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
 }, (t) => ({ boardIdx: index("list_board_idx").on(t.boardId) }));
@@ -103,6 +106,7 @@ export const cards = pgTable("card", {
   position: doublePrecision("position").notNull(),
   dueDate: timestamp("due_date", { mode: "date" }),
   isCompleted: boolean("is_completed").default(false).notNull(),
+  priority: cardPriorityEnum("priority").default("none").notNull(),
   coverColor: varchar("cover_color", { length: 20 }),
   isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),

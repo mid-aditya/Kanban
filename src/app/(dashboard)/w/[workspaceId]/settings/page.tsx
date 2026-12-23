@@ -7,6 +7,8 @@ import { eq, inArray } from "drizzle-orm";
 import { hasWorkspaceAccess } from "@/lib/access";
 import { WorkspaceSettingsClient } from "./settings-client";
 
+export const dynamic = "force-dynamic";
+
 export default async function WorkspaceSettingsPage({ params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params;
   const session = await getServerSession(authOptions);

@@ -1,8 +1,11 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader } from "@/components/ui/dialog";
 import { createWorkspace } from "@/lib/actions/workspaces";
 
 export function WorkspaceCreate() {
@@ -11,28 +14,90 @@ export function WorkspaceCreate() {
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
     setLoading(true);
-    const fd = new FormData();
-    fd.set("name", name);
-    fd.set("description", desc);
-    await createWorkspace(fd);
-    setName(""); setDesc(""); setOpen(false); setLoading(false);
-    router.refresh();
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.set("name", name.trim());
+      fd.set("description", desc.trim());
+      await createWorkspace(fd);
+      setName("");
+      setDesc("");
+      setOpen(false);
+      setLoading(false);
+      router.refresh();
+    } catch (err: any) {
+      setError(err?.message ?? "Gagal membuat workspace.");
+      setLoading(false);
+    }
   }
 
-  if (!open) return <Button variant="outline" size="sm" onClick={() => setOpen(true)}>+ Create workspace</Button>;
   return (
-    <form onSubmit={submit} className="bg-white rounded-lg border shadow-sm p-4 space-y-2">
-      <Input placeholder="Workspace name" value={name} onChange={e=>setName(e.target.value)} required />
-      <Input placeholder="Description (optional)" value={desc} onChange={e=>setDesc(e.target.value)} />
-      <div className="flex gap-2">
-        <Button type="submit" disabled={loading} size="sm">{loading ? "..." : "Create"}</Button>
-        <Button type="button" variant="ghost" size="sm" onClick={()=>setOpen(false)}>Cancel</Button>
-      </div>
-    </form>
+    <>
+      <Button onClick={() => setOpen(true)} className="gap-1.5">
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        <span>Workspace baru</span>
+      </Button>
+
+      <Dialog open={open} onOpenChangeAction={setOpen} ariaLabel="Buat workspace baru">
+        <DialogContent className="max-w-md mx-auto" onCloseAction={() => setOpen(false)}>
+          <DialogHeader>
+            <h2 className="font-display text-2xl text-ink">Buat workspace baru</h2>
+            <p className="text-xs text-ink-muted mt-1">
+              Kelompokkan papan dan anggota tim dalam satu ruang kerja.
+            </p>
+          </DialogHeader>
+          <form onSubmit={submit} className="p-5 space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="ws-name-input" className="block text-xs font-medium text-ink">
+                Nama workspace
+              </label>
+              <Input
+                id="ws-name-input"
+                placeholder="Contoh: Tim Produk"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                minLength={2}
+                autoFocus
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="ws-desc-input" className="block text-xs font-medium text-ink">
+                Deskripsi (opsional)
+              </label>
+              <Textarea
+                id="ws-desc-input"
+                placeholder="Tujuan atau cakupan proyek workspace ini"
+                value={desc}
+                onChange={(e) => setDesc(e.target.value)}
+                rows={3}
+              />
+            </div>
+
+            {error && (
+              <div role="alert" className="rounded-lg bg-danger-bg text-danger px-3 py-2 text-xs font-medium">
+                {error}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={loading || name.trim().length < 2}>
+                {loading ? "Membuat..." : "Buat workspace"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

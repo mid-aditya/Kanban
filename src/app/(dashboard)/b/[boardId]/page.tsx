@@ -1,13 +1,29 @@
 import { db } from "@/db";
-import { boards, lists, cards, labels, cardLabels, checklists, checklistItems, comments, activityLogs, users, cardMembers, attachments, boardMembers, workspaceMembers, workspaces } from "@/db/schema";
-
-export const dynamic = "force-dynamic";
+import {
+  boards,
+  lists,
+  cards,
+  labels,
+  cardLabels,
+  checklists,
+  checklistItems,
+  comments,
+  activityLogs,
+  users,
+  cardMembers,
+  attachments,
+  boardMembers,
+  workspaceMembers,
+  workspaces,
+} from "@/db/schema";
 import { eq, asc, inArray } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { hasBoardAccess } from "@/lib/access";
 import { BoardCanvas } from "@/components/board/board-canvas";
+
+export const dynamic = "force-dynamic";
 
 export default async function BoardPage({ params }: { params: Promise<{ boardId: string }> }) {
   const session = await getServerSession(authOptions);
@@ -19,7 +35,6 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
   if (!board) notFound();
   if (!(await hasBoardAccess(userId, boardId))) notFound();
 
-  // ── Fix 3: batched — dari ~3N+5 query → 8 query tetap ──
   const [listsRows, labelsRows, activityRows] = await Promise.all([
     db.select().from(lists).where(eq(lists.boardId, boardId)).orderBy(asc(lists.position)),
     db.select().from(labels).where(eq(labels.boardId, boardId)),
@@ -40,14 +55,19 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
         db.select().from(cardMembers).where(inArray(cardMembers.cardId, cardIds)),
         db.select().from(attachments).where(inArray(attachments.cardId, cardIds)),
       ])
-    : [[], [], [], [], []] as const;
+    : ([[], [], [], [], []] as const);
 
-  // sort comments by createdAt in JS (PGlite sort sudah ok tapi pastikan)
-  (commentRows as typeof comments.$inferSelect[]).sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
+  (commentRows as typeof comments.$inferSelect[]).sort(
+    (a, b) => +new Date(a.createdAt) - +new Date(b.createdAt)
+  );
 
   const checklistIds = (checklistRows as typeof checklists.$inferSelect[]).map((ch) => ch.id);
   const checklistItemRows = checklistIds.length
-    ? await db.select().from(checklistItems).where(inArray(checklistItems.checklistId, checklistIds)).then((rows) => rows.sort((a, b) => a.position - b.position))
+    ? await db
+        .select()
+        .from(checklistItems)
+        .where(inArray(checklistItems.checklistId, checklistIds))
+        .then((rows) => rows.sort((a, b) => a.position - b.position))
     : [];
 
   const allUsers = await db.select().from(users);
@@ -58,12 +78,32 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
     const lc = flatCards
       .filter((c) => c.listId === l.id)
       .map((c) => {
-        const cLabels = (cardLabelsRows as typeof cardLabels.$inferSelect[]).filter((cl) => cl.cardId === c.id).map((cl) => (labelsRows as typeof labels.$inferSelect[]).find((lb) => lb.id === cl.labelId)!).filter(Boolean);
-        const cChecklists = (checklistRows as typeof checklists.$inferSelect[]).filter((ch) => ch.cardId === c.id).map((ch) => ({ ...ch, items: checklistItemRows.filter((it) => it.checklistId === ch.id) }));
-        const cComments = (commentRows as typeof comments.$inferSelect[]).filter((cm) => cm.cardId === c.id).map((cm) => ({ ...cm, user: userMapForComments.get(cm.userId) ?? null }));
-        const cMembers = (cardMembersRows as typeof cardMembers.$inferSelect[]).filter((m) => m.cardId === c.id).map((m) => userById.get(m.userId)!).filter(Boolean).map((u) => ({ id: u.id, name: u.name, image: u.image, email: u.email }));
-        const cAttachments = (attachmentRows as typeof attachments.$inferSelect[]).filter((a) => a.cardId === c.id);
-        return { ...c, labels: cLabels, checklists: cChecklists, comments: cComments, members: cMembers, attachments: cAttachments };
+        const cLabels = (cardLabelsRows as typeof cardLabels.$inferSelect[])
+          .filter((cl) => cl.cardId === c.id)
+          .map((cl) => (labelsRows as typeof labels.$inferSelect[]).find((lb) => lb.id === cl.labelId)!)
+          .filter(Boolean);
+        const cChecklists = (checklistRows as typeof checklists.$inferSelect[])
+          .filter((ch) => ch.cardId === c.id)
+          .map((ch) => ({ ...ch, items: checklistItemRows.filter((it) => it.checklistId === ch.id) }));
+        const cComments = (commentRows as typeof comments.$inferSelect[])
+          .filter((cm) => cm.cardId === c.id)
+          .map((cm) => ({ ...cm, user: userMapForComments.get(cm.userId) ?? null }));
+        const cMembers = (cardMembersRows as typeof cardMembers.$inferSelect[])
+          .filter((m) => m.cardId === c.id)
+          .map((m) => userById.get(m.userId)!)
+          .filter(Boolean)
+          .map((u) => ({ id: u.id, name: u.name, image: u.image, email: u.email }));
+        const cAttachments = (attachmentRows as typeof attachments.$inferSelect[]).filter(
+          (a) => a.cardId === c.id
+        );
+        return {
+          ...c,
+          labels: cLabels,
+          checklists: cChecklists,
+          comments: cComments,
+          members: cMembers,
+          attachments: cAttachments,
+        };
       });
     return { ...l, cards: lc };
   });
@@ -76,7 +116,18 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
   const memberIds = new Set<string>([wsRow?.ownerId].filter(Boolean) as string[]);
   for (const m of bmRows) memberIds.add(m.userId as string);
   for (const m of wsMembers) memberIds.add(m.userId as string);
-  const boardMembersList = allUsers.filter((u) => memberIds.has(u.id)).map((u) => ({ id: u.id, name: u.name, image: u.image, email: u.email }));
+  const boardMembersList = allUsers
+    .filter((u) => memberIds.has(u.id))
+    .map((u) => ({ id: u.id, name: u.name, image: u.image, email: u.email }));
 
-  return <BoardCanvas board={board} lists={listsWithCards as any} labels={labelsRows as any} activities={activityRows as any} boardMembers={boardMembersList as any} />;
+  return (
+    <BoardCanvas
+      board={board}
+      lists={listsWithCards as any}
+      labels={labelsRows as any}
+      activities={[...activityRows].reverse() as any}
+      boardMembers={boardMembersList as any}
+      currentUserId={userId}
+    />
+  );
 }

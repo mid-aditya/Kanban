@@ -4,19 +4,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
-function KanbanMark() {
-  return (
-    <div className="h-9 w-9 rounded-[10px] bg-[#0A0A0A] flex items-center justify-center">
-      <div className="grid grid-cols-2 gap-[3px]">
-        <span className="h-[10px] w-[10px] rounded-[3px] bg-[#E8B44A]" />
-        <span className="h-[10px] w-[10px] rounded-[3px] bg-white" />
-        <span className="h-[10px] w-[10px] rounded-[3px] bg-white/60" />
-        <span className="h-[10px] w-[10px] rounded-[3px] bg-[#D96B4C]" />
-      </div>
-    </div>
-  );
-}
+import { KanbanMark } from "@/components/ui/kanban-mark";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -28,45 +17,113 @@ export default function RegisterPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true); setError("");
-    const res = await fetch("/api/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, password }),
-    });
-    const data = await res.json();
-    setLoading(false);
-    if (!res.ok) setError(data.error ?? "Gagal daftar");
-    else router.push("/login");
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password }),
+      });
+      const data = await res.json();
+      setLoading(false);
+      if (!res.ok) {
+        setError(data.error ?? "Gagal membuat akun. Periksa kembali isian kamu.");
+      } else {
+        router.push("/login");
+      }
+    } catch {
+      setLoading(false);
+      setError("Koneksi terputus. Coba kirim ulang.");
+    }
   }
 
   return (
-    <div className="min-h-screen bg-[#FCFCF9] flex flex-col">
-      <div className="flex-1 flex flex-col items-center justify-center p-6">
-        <Link href="/" className="flex items-center gap-3 mb-8">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col">
+      <header className="max-w-[1160px] w-full mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-2.5 min-h-[44px]">
           <KanbanMark />
-          <span className="font-mono text-[11px] tracking-[0.18em] font-medium">KANBAN</span>
+          <span className="font-mono text-xs tracking-[0.14em] font-medium">KANBAN</span>
         </Link>
+        <ThemeToggle showLabel />
+      </header>
 
-        <div className="w-full max-w-[400px] rounded-[20px] border border-[#0A0A0A]/10 bg-white p-7 md:p-8 shadow-[0_12px_32px_rgba(0,0,0,0.06)]">
-          <h1 className="font-display text-[22px] leading-none tracking-[-0.01em]">Buat akun</h1>
-          <p className="mt-1.5 text-[13px] leading-5 text-[#6B6B6B]">Mulai papan pertamamu — 30 detik.</p>
+      <main className="flex-1 flex items-center justify-center px-4 py-8">
+        <div className="w-full max-w-[420px] rounded-xl border border-border-subtle bg-surface p-6 sm:p-8 shadow-sm">
+          <h1 className="font-display text-3xl leading-none text-ink">Buat akun baru</h1>
+          <p className="mt-2 text-sm text-ink-muted">
+            Daftar untuk mulai membuat workspace dan papan proyekmu sendiri.
+          </p>
 
-          <form onSubmit={onSubmit} className="mt-6 space-y-3">
-            <Input placeholder="Nama lengkap" value={name} onChange={e=>setName(e.target.value)} required className="h-11 rounded-xl bg-[#FCFCF9] border-[#0A0A0A]/10" />
-            <Input placeholder="Email" type="email" value={email} onChange={e=>setEmail(e.target.value)} required className="h-11 rounded-xl bg-[#FCFCF9] border-[#0A0A0A]/10" />
-            <Input placeholder="Password (min 6)" type="password" value={password} onChange={e=>setPassword(e.target.value)} required minLength={6} className="h-11 rounded-xl bg-[#FCFCF9] border-[#0A0A0A]/10" />
-            {error && <p className="text-sm text-[#D96B4C]">{error}</p>}
-            <Button type="submit" disabled={loading} className="w-full h-11 rounded-full bg-[#0A0A0A] hover:bg-black text-white">
-              {loading ? "Membuat..." : "Buat akun"}
+          <form onSubmit={onSubmit} className="mt-6 space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="register-name" className="block text-xs font-medium text-ink">
+                Nama lengkap
+              </label>
+              <Input
+                id="register-name"
+                type="text"
+                autoComplete="name"
+                placeholder="Nama kamu"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="register-email" className="block text-xs font-medium text-ink">
+                Alamat email
+              </label>
+              <Input
+                id="register-email"
+                type="email"
+                autoComplete="email"
+                placeholder="nama@domain.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="register-password" className="block text-xs font-medium text-ink">
+                Kata sandi
+              </label>
+              <Input
+                id="register-password"
+                type="password"
+                autoComplete="new-password"
+                placeholder="Minimal 6 karakter"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+              />
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="rounded-lg border border-danger/40 bg-danger-bg px-3 py-2 text-xs text-danger font-medium"
+              >
+                {error}
+              </div>
+            )}
+
+            <Button type="submit" disabled={loading} className="w-full min-h-[44px]">
+              {loading ? "Membuat akun..." : "Buat akun"}
             </Button>
           </form>
 
-          <p className="text-center text-[13px] text-[#6B6B6B] mt-6">
-            Sudah punya akun? <Link href="/login" className="font-medium text-[#0A0A0A] underline underline-offset-4">Masuk</Link>
+          <p className="text-center text-sm text-ink-muted mt-6">
+            Sudah punya akun?{" "}
+            <Link href="/login" className="font-medium text-ink underline underline-offset-4 hover:text-terracotta">
+              Masuk
+            </Link>
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

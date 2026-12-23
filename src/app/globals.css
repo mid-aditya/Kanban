@@ -4,38 +4,151 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 222 47% 11%;
+    /* Tactile Studio: Light Mode */
+    --bg-canvas: #F5F2EC;
+    --bg-surface: #FDFBF7;
+    --bg-recessed: #EAE5DC;
+    --border-subtle: #D5CEC2;
+    --border-strong: #8A8275;
+    --ink-primary: #181715;
+    --ink-secondary: #57534E;
+    --accent-primary: #B84A2C;
+    --accent-hover: #9C3B20;
+    --accent-ink: #FFFFFF;
+    --positive: #2C3E35;
+    --positive-ink: #FFFFFF;
+    --danger: #B42318;
+    --danger-bg: #FDECEB;
+
+    /* Shadcn HSL compatibility */
+    --background: 40 27% 95%;
+    --foreground: 40 7% 9%;
+    --card: 40 50% 98%;
+    --card-foreground: 40 7% 9%;
+    --popover: 40 50% 98%;
+    --popover-foreground: 40 7% 9%;
+    --primary: 13 61% 45%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 20% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 20% 96%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 210 20% 96%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 222 47% 11%;
+    --secondary: 39 22% 89%;
+    --secondary-foreground: 40 7% 9%;
+    --muted: 39 22% 89%;
+    --muted-foreground: 33 5% 32%;
+    --accent: 39 22% 89%;
+    --accent-foreground: 40 7% 9%;
+    --destructive: 4 77% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 38 19% 80%;
+    --input: 38 19% 80%;
+    --ring: 13 61% 45%;
     --radius: 0.5rem;
   }
-}
-@layer base {
-  * { @apply border-border; }
-  body { font-family: var(--font-sans), system-ui, -apple-system, sans-serif; @apply bg-[#FCFCF9] text-[#0A0A0A] antialiased; }
-}
-.trello-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
-.trello-scrollbar::-webkit-scrollbar-thumb { background: rgba(0,0,0,.18); border-radius: 8px; }
-.trello-scrollbar::-webkit-scrollbar-track { background: transparent; }
 
-/* paper grain - subtle */
-.paper-grain {
-  background-image: radial-gradient(rgba(0,0,0,0.04) 1px, transparent 1px);
-  background-size: 14px 14px;
+  .dark {
+    /* Tactile Studio: Dark Mode */
+    --bg-canvas: #141312;
+    --bg-surface: #1E1C1A;
+    --bg-recessed: #262320;
+    --border-subtle: #3B3630;
+    --border-strong: #6B6359;
+    --ink-primary: #F3EFE9;
+    --ink-secondary: #B4ACA0;
+    --accent-primary: #E06D4C;
+    --accent-hover: #EA8264;
+    --accent-ink: #141312;
+    --positive: #4D7C64;
+    --positive-ink: #FFFFFF;
+    --danger: #F87171;
+    --danger-bg: #3A1D1D;
+
+    --background: 30 5% 8%;
+    --foreground: 36 24% 93%;
+    --card: 30 7% 11%;
+    --card-foreground: 36 24% 93%;
+    --popover: 30 7% 11%;
+    --popover-foreground: 36 24% 93%;
+    --primary: 13 70% 59%;
+    --primary-foreground: 30 5% 8%;
+    --secondary: 30 8% 14%;
+    --secondary-foreground: 36 24% 93%;
+    --muted: 30 8% 14%;
+    --muted-foreground: 36 12% 67%;
+    --accent: 30 8% 14%;
+    --accent-foreground: 36 24% 93%;
+    --destructive: 0 91% 71%;
+    --destructive-foreground: 30 5% 8%;
+    --border: 33 10% 21%;
+    --input: 33 10% 21%;
+    --ring: 13 70% 59%;
+  }
+
+  * {
+    border-color: var(--border-subtle);
+  }
+
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  /* R-39: Base-layer pointer affordance on enabled interactive controls */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* R-32: High-contrast visible focus indicator in both themes */
+  :focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+}
+
+.studio-scrollbar::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.studio-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 6px;
+}
+.studio-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

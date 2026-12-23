@@ -6,7 +6,7 @@ export default defineConfig({
   dialect: "postgresql",
   driver: "pglite",
   dbCredentials: {
-    url: "./data/kanban.db",
+    url: "./data/kanban",
   },
   verbose: true,
   strict: true,

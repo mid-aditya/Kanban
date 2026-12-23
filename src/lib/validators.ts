@@ -8,10 +8,13 @@ export const workspaceDescSchema = z.string().trim().max(500, "Deskripsi maksima
 
 export const boardTitleSchema = trimmed(1, 100, "Judul papan");
 export const boardImageUrlSchema = z.string().trim().url("URL gambar tidak valid").max(2000).optional().or(z.literal("")).or(z.null());
+export const boardBackgroundColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$|^$/, "Warna latar harus hex #rrggbb").nullable().optional();
 
 export const listTitleSchema = trimmed(1, 100, "Judul daftar");
+export const wipLimitSchema = z.number().int("WIP limit harus bilangan bulat").min(1, "WIP limit minimal 1").max(100, "WIP limit maksimal 100").nullable();
 
 export const cardTitleSchema = trimmed(1, 200, "Judul kartu");
+export const cardPrioritySchema = z.enum(["none", "low", "medium", "high", "urgent"]);
 export const cardDescSchema = z.string().trim().max(5000, "Deskripsi maksimal 5000 karakter").nullable().optional();
 export const dueDateSchema = z.coerce.date().nullable().optional();
 export const coverColorSchema = z.string().regex(/^#[0-9a-fA-F]{3,8}$|^$/, "Warna tidak valid").nullable().optional().or(z.literal(""));

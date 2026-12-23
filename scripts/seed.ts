@@ -8,7 +8,7 @@ import fs from "fs";
 const dataDir = path.join(process.cwd(), "data");
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
 
-const client = new PGlite(path.join(dataDir, "kanban.db"));
+const client = new PGlite(path.join(dataDir, "kanban"));
 const db = drizzle(client, { schema });
 
 async function seed() {
@@ -46,7 +46,7 @@ async function seed() {
   }).returning();
 
   const [ws] = await db.insert(schema.workspaces).values({
-    name: "Studio Kanban", description: "Workspace demo — semua fitur keliatan.", ownerId: demo.id,
+    name: "Studio Kanban", description: "Workspace demo untuk mencoba papan, daftar, dan kartu.", ownerId: demo.id,
   }).returning();
 
   for (const u of [demo, galih, admin]) {
@@ -57,7 +57,8 @@ async function seed() {
 
   const [board] = await db.insert(schema.boards).values({
     workspaceId: ws.id,
-    title: "Rilis v2.4 — Kanban",
+    title: "Rilis v2.4: Kanban Studio",
+    backgroundColor: "#2C3E35",
     imageThumbUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400",
     imageFullUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1600",
     imageLinkHTML: "https://unsplash.com",
@@ -66,10 +67,10 @@ async function seed() {
   }).returning();
 
   const labelsData = [
-    { name: "Prioritas", color: "#D96B4C" },
-    { name: "Desain", color: "#E8B44A" },
-    { name: "Teknik", color: "#1A3A2F" },
-    { name: "Konten", color: "#6B7280" },
+    { name: "Prioritas", color: "#B84A2C" },
+    { name: "Desain", color: "#8C6239" },
+    { name: "Teknik", color: "#2C3E35" },
+    { name: "Konten", color: "#57534E" },
   ];
   const createdLabels: typeof schema.labels.$inferSelect[] = [];
   for (const l of labelsData) {
@@ -78,32 +79,32 @@ async function seed() {
   }
   const labelByName = (n: string) => createdLabels.find(l => l.name === n)!;
 
-  const [lTodo] = await db.insert(schema.lists).values({ boardId: board.id, title: "Daftar", position: 1000 }).returning();
-  const [lDoing] = await db.insert(schema.lists).values({ boardId: board.id, title: "Dikerjain", position: 2000 }).returning();
-  const [lDone] = await db.insert(schema.lists).values({ boardId: board.id, title: "Selesai", position: 3000 }).returning();
+  const [lTodo] = await db.insert(schema.lists).values({ boardId: board.id, title: "Daftar", position: 1000, wipLimit: null }).returning();
+  const [lDoing] = await db.insert(schema.lists).values({ boardId: board.id, title: "Dikerjain", position: 2000, wipLimit: 3 }).returning();
+  const [lDone] = await db.insert(schema.lists).values({ boardId: board.id, title: "Selesai", position: 3000, wipLimit: null }).returning();
 
   const [c1] = await db.insert(schema.cards).values({
-    listId: lTodo.id, title: "Sitemap & wireframe landing", description: "Tentukan struktur landing Kanban: hero workshop, cara kerja 3 langkah, fitur, harga. Hindari template slop.", position: 1000, coverColor: null,
+    listId: lTodo.id, title: "Sitemap dan wireframe landing", description: "Tentukan struktur landing Kanban: hero studio, alur kerja, fitur, dan catatan teknis.", position: 1000, priority: "medium", coverColor: null, dueDate: new Date(Date.now() + 2 * 86400000),
   }).returning();
   const [c2] = await db.insert(schema.cards).values({
-    listId: lTodo.id, title: "Copy landing — no AI slop", description: "Tulis dengan suara workshop: lugas, jujur, tidak oversell.", position: 2000, coverColor: "#E8B44A",
+    listId: lTodo.id, title: "Copy landing tanpa AI slop", description: "Tulis dengan suara studio yang lugas dan jujur.", position: 2000, priority: "high", coverColor: "#B84A2C", dueDate: new Date(Date.now() + 1 * 86400000),
   }).returning();
   const [c3] = await db.insert(schema.cards).values({
-    listId: lTodo.id, title: "Audit aksesibilitas", description: "Cek keyboard nav, focus ring, kontras.", position: 3000, coverColor: null, dueDate: new Date(Date.now() + 4 * 86400000),
+    listId: lTodo.id, title: "Audit aksesibilitas dan kontras", description: "Cek navigasi keyboard, focus ring, dan kontras WCAG AA.", position: 3000, priority: "low", coverColor: null, dueDate: new Date(Date.now() + 4 * 86400000),
   }).returning();
 
   const [c4] = await db.insert(schema.cards).values({
-    listId: lDoing.id, title: "Board drag & drop presisi", description: "List horizontal + card antar kolom via @hello-pangea/dnd. Optimistic update.", position: 1000, coverColor: null,
+    listId: lDoing.id, title: "Board drag & drop presisi", description: "List horizontal dan kartu antar kolom via @hello-pangea/dnd dengan optimistic update.", position: 1000, priority: "urgent", coverColor: null, dueDate: new Date(),
   }).returning();
   const [c5] = await db.insert(schema.cards).values({
-    listId: lDoing.id, title: "Card modal — checklist & komentar", description: "Modal: label, checklist ber-progress, tanggal, cover, komentar, aktivitas.", position: 2000, coverColor: "#1A3A2F",
+    listId: lDoing.id, title: "Card modal: checklist dan komentar", description: "Modal detail kartu: label, prioritas, checklist ber-progress, tanggal, cover, komentar, dan aktivitas.", position: 2000, priority: "high", coverColor: "#2C3E35", dueDate: new Date(Date.now() + 3 * 86400000),
   }).returning();
 
   const [c6] = await db.insert(schema.cards).values({
-    listId: lDone.id, title: "Auth + PGlite lokal", description: "NextAuth + Drizzle PGlite file kanban.db — tanpa Docker/Neon.", position: 1000, isCompleted: true, coverColor: "#1A3A2F",
+    listId: lDone.id, title: "Auth dan PGlite lokal", description: "NextAuth dan Drizzle PGlite file kanban.db tanpa Docker.", position: 1000, priority: "none", isCompleted: true, coverColor: "#2C3E35",
   }).returning();
   const [c7] = await db.insert(schema.cards).values({
-    listId: lDone.id, title: "Rebrand → Kanban", description: "Palette ink/paper/mustard/clay + font Instrument Serif / Sans.", position: 2000, isCompleted: true,
+    listId: lDone.id, title: "Sistem tema Tactile Studio", description: "Palette stone, charcoal, terracotta dengan mode terang dan gelap.", position: 2000, priority: "none", isCompleted: true,
   }).returning();
 
   // labels on cards
@@ -133,9 +134,9 @@ async function seed() {
 
   // comments
   await db.insert(schema.comments).values([
-    { cardId: c1.id, userId: demo.id, text: "Landing baru udah kepasang — cek di /. Tape mustard di preview biar tidak keliatan template." },
-    { cardId: c5.id, userId: galih.id, text: "Modal checklist progress bar sudah jujur — 60% benar-benar 60%." },
-    { cardId: c6.id, userId: admin.id, text: "PGlite jalan mulus di Windows tanpa Docker. File di data/kanban.db." },
+    { cardId: c1.id, userId: demo.id, text: "Struktur landing baru sudah terpasang di halaman utama." },
+    { cardId: c5.id, userId: galih.id, text: "Progress bar checklist sudah dihitung langsung dari jumlah item selesai." },
+    { cardId: c6.id, userId: admin.id, text: "PGlite berjalan lokal di Windows tanpa Docker melalui data/kanban.db." },
   ]);
 
   // activity
