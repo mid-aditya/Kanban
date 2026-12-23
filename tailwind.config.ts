@@ -6,9 +6,9 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        display: ["var(--font-display)", "Georgia", "serif"],
-        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
-        mono: ["var(--font-mono)", "monospace"],
+        display: ["var(--font-display)", "Google Sans", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)", "Google Sans", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "Google Sans Code", "monospace"],
       },
       colors: {
         canvas: "var(--bg-canvas)",

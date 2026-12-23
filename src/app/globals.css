@@ -4,6 +4,10 @@
 
 @layer base {
   :root {
+    --font-display: "Google Sans", system-ui, -apple-system, sans-serif;
+    --font-sans: "Google Sans", system-ui, -apple-system, sans-serif;
+    --font-mono: "Google Sans Code", ui-monospace, SFMono-Regular, monospace;
+
     /* Tactile Studio: Light Mode */
     --bg-canvas: #F5F2EC;
     --bg-surface: #FDFBF7;

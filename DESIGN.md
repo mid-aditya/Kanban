@@ -40,9 +40,8 @@ Core palette: Stone neutral + Deep Charcoal ink + Olive positive + Terracotta ac
 - Positive Sage (`--positive`): `#4D7C64`
 
 ## Typography (R-06)
-- **Display**: `Instrument Serif` for editorial page titles and landing headlines only, giving the studio tool warmth and distinction from generic sans-only SaaS dashboards.
-- **UI Body**: `Plus Jakarta Sans` (or `Instrument Sans`) for crisp legibility at dense board sizes (12px to 15px).
-- **Counters & Metadata**: `IBM Plex Mono` with `tabular-nums` strictly for counts, dates, WIP ratios, and keyboard shortcuts (`Ctrl+K`). Never used for large decorative headings.
+- **Display & UI Body**: `Google Sans` (requested by the product owner) across headlines, navigation, cards, and forms for clean geometric legibility at dense board sizes (12px to 15px) and calm visual consistency.
+- **Counters & Metadata**: `Google Sans Code` with `tabular-nums` strictly for counts, dates, WIP ratios, and keyboard shortcuts (`Ctrl+K`). Never used for large decorative headings.
 
 ## Dials & Motion (Part 3, R-19, R-39)
 - **ENERGY 2**: Clear focal point per screen (interactive board canvas on `/b/[boardId]`, workspace boards grid on `/boards`, real preview + direct entry on `/`), terracotta reserved for the primary action and active states.
