@@ -159,6 +159,61 @@ pub fn modal_card_style(p: Palette) -> ContainerStyleFn {
     })
 }
 
+pub fn drop_target_column_style(p: Palette) -> ContainerStyleFn {
+    Box::new(move |_| container::Style {
+        background: Some(Background::Color(p.surface)),
+        text_color: Some(p.ink),
+        border: Border {
+            color: p.terracotta,
+            width: 2.0,
+            radius: 10.0.into(),
+        },
+        ..Default::default()
+    })
+}
+
+pub fn drag_placeholder_style(p: Palette) -> ContainerStyleFn {
+    Box::new(move |_| container::Style {
+        background: Some(Background::Color(p.canvas)),
+        text_color: Some(p.ink_muted),
+        border: Border {
+            color: p.border_strong,
+            width: 1.0,
+            radius: 8.0.into(),
+        },
+        ..Default::default()
+    })
+}
+
+pub fn drag_ghost_style(p: Palette) -> ContainerStyleFn {
+    Box::new(move |_| container::Style {
+        background: Some(Background::Color(p.surface)),
+        text_color: Some(p.ink),
+        border: Border {
+            color: p.terracotta,
+            width: 2.0,
+            radius: 8.0.into(),
+        },
+        shadow: Shadow {
+            color: Color::from_rgba(0.0, 0.0, 0.0, 0.30),
+            offset: Vector::new(0.0, 10.0),
+            blur_radius: 22.0,
+        },
+    })
+}
+
+pub fn drop_line_style(p: Palette) -> ContainerStyleFn {
+    Box::new(move |_| container::Style {
+        background: Some(Background::Color(p.terracotta)),
+        border: Border {
+            color: p.terracotta,
+            width: 0.0,
+            radius: 2.0.into(),
+        },
+        ..Default::default()
+    })
+}
+
 pub fn primary_btn(p: Palette) -> ButtonStyleFn {
     Box::new(move |_, status| {
         let bg = match status {

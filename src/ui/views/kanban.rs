@@ -1,6 +1,9 @@
 use chrono::{Datelike, Local, NaiveDate};
-use iced::widget::{button, checkbox, column, container, pick_list, row, scrollable, text, text_input, Space};
-use iced::{Alignment, Element, Length};
+use iced::widget::{
+    button, checkbox, column, container, mouse_area, pick_list, row, scrollable, text, text_input,
+    Space,
+};
+use iced::{mouse, Alignment, Element, Length};
 
 use crate::domain::holidays::holiday_name;
 use crate::domain::models::*;
@@ -279,6 +282,9 @@ fn view_kanban_columns<'a>(
             .collect();
         let total_in_list = app.cards.iter().filter(|c| c.list_id == list.id).count() as i32;
         let over_wip = list.wip_limit.map(|lim| total_in_list > lim).unwrap_or(false);
+        let is_dragging_any = app.dragging_card_id.is_some();
+        let is_drop_target =
+            is_dragging_any && app.drag_hover_list_id.as_deref() == Some(list.id.as_str());
 
         let wip_text = match list.wip_limit {
             Some(lim) => format!("{total_in_list}/{lim}"),
@@ -338,9 +344,24 @@ fn view_kanban_columns<'a>(
             );
         }
 
+        if is_drop_target {
+            card_col = card_col.push(
+                container(text("Lepaskan kartu di kolom ini").size(11).color(p.terracotta_ink))
+                    .width(Length::Fill)
+                    .padding([5, 8])
+                    .style(theme::badge_style(p.terracotta, p.terracotta_ink, p.terracotta)),
+            );
+        }
+
         if list_cards.is_empty() {
             card_col = card_col.push(
-                container(text("Belum ada kartu").size(12).color(p.ink_muted))
+                container(text(if is_drop_target {
+                    "Lepas di sini"
+                } else {
+                    "Belum ada kartu"
+                })
+                .size(12)
+                .color(p.ink_muted))
                     .width(Length::Fill)
                     .padding(14)
                     .style(theme::surface_style(p, 8.0)),
@@ -348,6 +369,10 @@ fn view_kanban_columns<'a>(
         } else {
             for card in list_cards {
                 let is_selected = app.selected_card_id.as_deref() == Some(card.id.as_str());
+                let is_being_dragged = app.dragging_card_id.as_deref() == Some(card.id.as_str());
+                let is_insert_before = is_dragging_any
+                    && !is_being_dragged
+                    && app.drag_hover_card_id.as_deref() == Some(card.id.as_str());
                 let overdue = !card.is_completed
                     && card.due_date.map(|d| d < today).unwrap_or(false);
                 let chk_done = card.checklist.iter().filter(|i| i.is_done).count();
@@ -402,7 +427,11 @@ fn view_kanban_columns<'a>(
                         card.title.clone()
                     })
                     .size(13)
-                    .color(if card.is_completed { p.ink_muted } else { p.ink }),
+                    .color(if card.is_completed || is_being_dragged {
+                        p.ink_muted
+                    } else {
+                        p.ink
+                    }),
                     badges,
                 ]
                 .spacing(6);
@@ -411,13 +440,13 @@ fn view_kanban_columns<'a>(
                     body = body.push(text(meta_parts.join("  |  ")).size(11).color(p.ink_muted));
                 }
 
-                // Quick move buttons (< and >) for fast keyboard/mouse card transfer
+                // Quick move buttons (< and >) tetap ada sebagai alternatif keyboard/aksesibilitas
                 let mut action_row = row![].spacing(4);
                 if can_edit {
                     if idx > 0 {
                         let prev_id = app.lists[idx - 1].id.clone();
                         action_row = action_row.push(
-                            button(text("< Mundur").size(10))
+                            button(text("<").size(10))
                                 .padding([3, 7])
                                 .style(theme::outline_btn(p))
                                 .on_press(Message::MoveCardToList(card.id.clone(), prev_id)),
@@ -426,7 +455,7 @@ fn view_kanban_columns<'a>(
                     if idx + 1 < app.lists.len() {
                         let next_id = app.lists[idx + 1].id.clone();
                         action_row = action_row.push(
-                            button(text("Maju >").size(10))
+                            button(text(">").size(10))
                                 .padding([3, 7])
                                 .style(theme::outline_btn(p))
                                 .on_press(Message::MoveCardToList(card.id.clone(), next_id)),
@@ -444,17 +473,40 @@ fn view_kanban_columns<'a>(
                     );
                 }
 
-                let card_widget = column![
-                    button(body)
-                        .width(Length::Fill)
-                        .padding(10)
-                        .style(theme::card_tile_btn(p, is_selected))
-                        .on_press(Message::OpenCard(card.id.clone())),
-                    action_row,
-                ]
-                .spacing(4);
+                let card_surface = container(body)
+                    .width(Length::Fill)
+                    .padding(10)
+                    .style(if is_being_dragged {
+                        theme::drag_placeholder_style(p)
+                    } else if is_selected {
+                        theme::drop_target_column_style(p)
+                    } else {
+                        theme::surface_style(p, 8.0)
+                    });
 
-                card_col = card_col.push(card_widget);
+                let draggable_surface = mouse_area(card_surface)
+                    .on_press(Message::CardPointerDown(card.id.clone()))
+                    .on_enter(Message::DragEnterCard(list.id.clone(), card.id.clone()))
+                    .on_exit(Message::DragExitCard(card.id.clone()))
+                    .interaction(if is_being_dragged {
+                        mouse::Interaction::Grabbing
+                    } else if can_edit {
+                        mouse::Interaction::Grab
+                    } else {
+                        mouse::Interaction::Pointer
+                    });
+
+                let mut card_stack = column![].spacing(4);
+                if is_insert_before {
+                    card_stack = card_stack.push(
+                        container(Space::with_height(3))
+                            .width(Length::Fill)
+                            .style(theme::drop_line_style(p)),
+                    );
+                }
+                card_stack = card_stack.push(draggable_surface).push(action_row);
+
+                card_col = card_col.push(card_stack);
             }
         }
 
@@ -462,13 +514,19 @@ fn view_kanban_columns<'a>(
             .width(Length::Fixed(290.0))
             .height(Length::Fill)
             .padding(10)
-            .style(if over_wip {
+            .style(if is_drop_target {
+                theme::drop_target_column_style(p)
+            } else if over_wip {
                 theme::surface_style(p, 10.0)
             } else {
                 theme::recessed_style(p, 10.0)
             });
 
-        cols = cols.push(col_box);
+        let droppable_col = mouse_area(col_box)
+            .on_enter(Message::DragEnterList(list.id.clone()))
+            .on_exit(Message::DragExitList(list.id.clone()));
+
+        cols = cols.push(droppable_col);
     }
 
     scrollable::Scrollable::with_direction(

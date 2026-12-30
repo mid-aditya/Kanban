@@ -52,6 +52,12 @@ pub trait DataRepository {
         attachment_url: &str,
     ) -> Result<(), String>;
     fn move_card(&self, card_id: &str, dest_list_id: &str) -> Result<(), String>;
+    fn move_card_to_position(
+        &self,
+        card_id: &str,
+        dest_list_id: &str,
+        before_card_id: Option<&str>,
+    ) -> Result<(), String>;
     fn toggle_card_complete(&self, card_id: &str, is_completed: bool) -> Result<(), String>;
     fn delete_card(&self, card_id: &str) -> Result<(), String>;
 

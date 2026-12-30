@@ -219,12 +219,30 @@ fn ui_state_machine_exercises_all_six_modules_and_csv_export() {
     assert_eq!(app.active_project().unwrap().name, "Proyek Uji Desktop");
     assert_eq!(app.active_project().unwrap().pic_user_id, "u-rizal");
 
-    // 4. Quick-add card + open detail + checklist + comment + toggle done
+    // 4. Quick-add card + drag-and-drop across columns + click-to-open detail + checklist + comment
     let _ = app.update(Message::NewCardTitleChanged("Uji alur tugas".to_string()));
     let _ = app.update(Message::SubmitQuickCard);
     assert_eq!(app.cards.len(), 1);
     let cid = app.cards[0].id.clone();
-    let _ = app.update(Message::OpenCard(cid.clone()));
+    let dest_list_id = app.lists[1].id.clone();
+
+    // Simulate mouse press -> drag > 6px -> enter column 2 -> render ghost overlay -> release
+    let _ = app.update(Message::CursorMoved(iced::Point::new(100.0, 200.0)));
+    let _ = app.update(Message::CardPointerDown(cid.clone()));
+    let _ = app.update(Message::CursorMoved(iced::Point::new(160.0, 210.0)));
+    assert_eq!(app.dragging_card_id.as_deref(), Some(cid.as_str()));
+    let _ = app.update(Message::DragEnterList(dest_list_id.clone()));
+    let _ = app.view(); // verify ghost overlay & drop zone render cleanly
+    let _ = app.update(Message::PointerReleased);
+    assert!(app.dragging_card_id.is_none());
+    assert_eq!(app.cards[0].list_id, dest_list_id);
+
+    // Simulate short click (< 6px) -> opens card detail
+    let _ = app.update(Message::CursorMoved(iced::Point::new(300.0, 200.0)));
+    let _ = app.update(Message::CardPointerDown(cid.clone()));
+    let _ = app.update(Message::PointerReleased);
+    assert_eq!(app.selected_card_id.as_deref(), Some(cid.as_str()));
+
     let _ = app.update(Message::NewChecklistInput("Langkah satu".to_string()));
     let _ = app.update(Message::SubmitChecklistItem);
     let _ = app.update(Message::NewCommentInput("Siap dipantau".to_string()));

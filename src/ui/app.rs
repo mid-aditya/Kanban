@@ -1,6 +1,8 @@
 use chrono::{Datelike, Local, NaiveDate};
-use iced::widget::{button, column, container, pick_list, row, scrollable, text, Space};
-use iced::{Alignment, Element, Length, Task, Theme};
+use iced::widget::{
+    button, column, container, image, pick_list, row, scrollable, stack, text, Space,
+};
+use iced::{event, keyboard, mouse, Alignment, Element, Length, Padding, Point, Subscription, Task, Theme};
 
 use crate::db::sqlite::SqliteRepository;
 use crate::db::supabase_sync::BackendConfig;
@@ -9,6 +11,8 @@ use crate::domain::models::*;
 use crate::domain::rbac;
 use crate::ui::theme::{self, Palette};
 use crate::ui::views;
+
+pub const LOGO_PNG_BYTES: &[u8] = include_bytes!("../../assets/logo-256.png");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActiveSection {
@@ -93,6 +97,16 @@ pub enum Message {
     ToggleCardDone(String, bool),
     DeleteCard(String),
 
+    // Drag-and-drop interaksi mouse
+    CardPointerDown(String),
+    CursorMoved(Point),
+    PointerReleased,
+    CancelDragOrModal,
+    DragEnterList(String),
+    DragExitList(String),
+    DragEnterCard(String, String),
+    DragExitCard(String),
+
     NewChecklistInput(String),
     SubmitChecklistItem,
     ToggleChecklistItem(String, bool),
@@ -139,9 +153,17 @@ pub enum Message {
 pub struct KanbanApp {
     pub repo: SqliteRepository,
     pub config: BackendConfig,
+    pub logo_handle: image::Handle,
     pub dark_mode: bool,
     pub section: ActiveSection,
     pub board_mode: BoardMode,
+
+    // Drag-and-drop state
+    pub cursor_pos: Point,
+    pub pending_drag: Option<(String, Point)>,
+    pub dragging_card_id: Option<String>,
+    pub drag_hover_list_id: Option<String>,
+    pub drag_hover_card_id: Option<String>,
 
     // Cached state from SQLite
     pub users: Vec<User>,
@@ -238,9 +260,15 @@ impl KanbanApp {
         let mut app = Self {
             repo,
             config,
+            logo_handle: image::Handle::from_bytes(LOGO_PNG_BYTES),
             dark_mode: false,
             section: ActiveSection::Kanban,
             board_mode: BoardMode::Kanban,
+            cursor_pos: Point::ORIGIN,
+            pending_drag: None,
+            dragging_card_id: None,
+            drag_hover_list_id: None,
+            drag_hover_card_id: None,
             users,
             current_user_id: current_user_id.clone(),
             projects,
@@ -314,6 +342,47 @@ impl KanbanApp {
 
     pub fn theme(&self) -> Theme {
         theme::iced_theme(self.dark_mode)
+    }
+
+    pub fn subscription(&self) -> Subscription<Message> {
+        event::listen_with(|ev, _status, _id| match ev {
+            iced::Event::Mouse(mouse::Event::CursorMoved { position }) => {
+                Some(Message::CursorMoved(position))
+            }
+            iced::Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                Some(Message::PointerReleased)
+            }
+            iced::Event::Keyboard(keyboard::Event::KeyPressed {
+                key: keyboard::Key::Named(keyboard::key::Named::Escape),
+                ..
+            }) => Some(Message::CancelDragOrModal),
+            _ => None,
+        })
+    }
+
+    fn open_card_by_id(&mut self, cid: &str) {
+        if let Some(card) = self.cards.iter().find(|c| c.id == cid).cloned() {
+            self.selected_card_id = Some(card.id);
+            self.edit_title = card.title;
+            self.edit_desc = card.description;
+            self.edit_priority = card.priority;
+            self.edit_assignee_id = card.assignee_id;
+            self.edit_due = card
+                .due_date
+                .map(|d| d.format("%Y-%m-%d").to_string())
+                .unwrap_or_default();
+            self.edit_label = card.label;
+            self.edit_attachment = card.attachment_url;
+            self.new_checklist_title.clear();
+            self.new_comment_body.clear();
+        }
+    }
+
+    fn clear_drag_state(&mut self) {
+        self.pending_drag = None;
+        self.dragging_card_id = None;
+        self.drag_hover_list_id = None;
+        self.drag_hover_card_id = None;
     }
 
     pub fn current_user(&self) -> &User {
@@ -591,24 +660,91 @@ impl KanbanApp {
             }
 
             Message::OpenCard(cid) => {
-                if let Some(card) = self.cards.iter().find(|c| c.id == cid).cloned() {
-                    self.selected_card_id = Some(card.id);
-                    self.edit_title = card.title;
-                    self.edit_desc = card.description;
-                    self.edit_priority = card.priority;
-                    self.edit_assignee_id = card.assignee_id;
-                    self.edit_due = card
-                        .due_date
-                        .map(|d| d.format("%Y-%m-%d").to_string())
-                        .unwrap_or_default();
-                    self.edit_label = card.label;
-                    self.edit_attachment = card.attachment_url;
-                    self.new_checklist_title.clear();
-                    self.new_comment_body.clear();
-                }
+                self.open_card_by_id(&cid);
             }
             Message::CloseCard => {
                 self.selected_card_id = None;
+            }
+            Message::CardPointerDown(cid) => {
+                let can_edit = self
+                    .active_project()
+                    .map(|pr| rbac::can_edit_tasks(self.current_user(), pr))
+                    .unwrap_or(false);
+                if can_edit {
+                    self.pending_drag = Some((cid, self.cursor_pos));
+                } else {
+                    self.open_card_by_id(&cid);
+                }
+            }
+            Message::CursorMoved(pos) => {
+                self.cursor_pos = pos;
+                if self.dragging_card_id.is_none() {
+                    if let Some((cid, start)) = &self.pending_drag {
+                        let dx = pos.x - start.x;
+                        let dy = pos.y - start.y;
+                        if (dx * dx + dy * dy).sqrt() > 6.0 {
+                            self.dragging_card_id = Some(cid.clone());
+                        }
+                    }
+                }
+            }
+            Message::DragEnterList(lid) => {
+                if self.dragging_card_id.is_some() {
+                    self.drag_hover_list_id = Some(lid);
+                }
+            }
+            Message::DragExitList(lid) => {
+                if self.drag_hover_list_id.as_deref() == Some(lid.as_str()) {
+                    self.drag_hover_list_id = None;
+                    self.drag_hover_card_id = None;
+                }
+            }
+            Message::DragEnterCard(lid, cid) => {
+                if self.dragging_card_id.is_some() {
+                    self.drag_hover_list_id = Some(lid);
+                    self.drag_hover_card_id = Some(cid);
+                }
+            }
+            Message::DragExitCard(cid) => {
+                if self.drag_hover_card_id.as_deref() == Some(cid.as_str()) {
+                    self.drag_hover_card_id = None;
+                }
+            }
+            Message::PointerReleased => {
+                if let Some(dragged_id) = self.dragging_card_id.clone() {
+                    let dest_list = self.drag_hover_list_id.clone();
+                    let before_card = self
+                        .drag_hover_card_id
+                        .clone()
+                        .filter(|id| id != &dragged_id);
+                    self.clear_drag_state();
+
+                    if let Some(dest_lid) = dest_list {
+                        let can_edit = self
+                            .active_project()
+                            .map(|pr| rbac::can_edit_tasks(self.current_user(), pr))
+                            .unwrap_or(false);
+                        if can_edit {
+                            match self.repo.move_card_to_position(
+                                &dragged_id,
+                                &dest_lid,
+                                before_card.as_deref(),
+                            ) {
+                                Ok(_) => self.reload_all(),
+                                Err(e) => self.set_err(e),
+                            }
+                        }
+                    }
+                } else if let Some((cid, _)) = self.pending_drag.take() {
+                    self.open_card_by_id(&cid);
+                }
+            }
+            Message::CancelDragOrModal => {
+                if self.dragging_card_id.is_some() || self.pending_drag.is_some() {
+                    self.clear_drag_state();
+                } else if self.selected_card_id.is_some() {
+                    self.selected_card_id = None;
+                }
             }
             Message::EditCardTitle(v) => self.edit_title = v,
             Message::EditCardDesc(v) => self.edit_desc = v,
@@ -1062,11 +1198,50 @@ impl KanbanApp {
         ]
         .height(Length::Fill);
 
-        container(column![topbar, body].height(Length::Fill))
+        let base_view: Element<'_, Message> = container(column![topbar, body].height(Length::Fill))
             .width(Length::Fill)
             .height(Length::Fill)
             .style(theme::canvas_style(p))
-            .into()
+            .into();
+
+        // Floating ghost card overlay while dragging a card
+        if let Some(drag_id) = &self.dragging_card_id {
+            if let Some(card) = self.cards.iter().find(|c| &c.id == drag_id) {
+                let target_list_name = self
+                    .drag_hover_list_id
+                    .as_deref()
+                    .and_then(|lid| self.lists.iter().find(|l| l.id == lid))
+                    .map(|l| format!("Lepas ke: {}", l.title))
+                    .unwrap_or_else(|| "Seret ke kolom tujuan (Esc batal)".to_string());
+
+                let ghost_card = container(
+                    column![
+                        text(&card.title).size(13).color(p.ink),
+                        text(target_list_name).size(11).color(p.terracotta),
+                    ]
+                    .spacing(4),
+                )
+                .width(Length::Fixed(260.0))
+                .padding(10)
+                .style(theme::drag_ghost_style(p));
+
+                let x = (self.cursor_pos.x + 14.0).max(8.0);
+                let y = (self.cursor_pos.y + 14.0).max(8.0);
+                let overlay = container(ghost_card)
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .padding(Padding {
+                        top: y,
+                        left: x,
+                        right: 0.0,
+                        bottom: 0.0,
+                    });
+
+                return stack![base_view, overlay].into();
+            }
+        }
+
+        base_view
     }
 
     fn view_topbar<'a>(&'a self, p: Palette, user: &'a User) -> Element<'a, Message> {
@@ -1099,9 +1274,9 @@ impl KanbanApp {
             .count();
 
         let mut bar = row![
-            container(text("KS").size(13).color(p.canvas))
-                .padding([6, 9])
-                .style(theme::badge_style(p.ink, p.canvas, p.ink)),
+            image(self.logo_handle.clone())
+                .width(Length::Fixed(32.0))
+                .height(Length::Fixed(32.0)),
             column![
                 text("KANBAN STUDIO").size(13).color(p.ink),
                 text(self.config.mode_label()).size(11).color(p.ink_muted),

@@ -896,19 +896,44 @@ impl DataRepository for SqliteRepository {
     }
 
     fn move_card(&self, card_id: &str, dest_list_id: &str) -> Result<(), String> {
+        self.move_card_to_position(card_id, dest_list_id, None)
+    }
+
+    fn move_card_to_position(
+        &self,
+        card_id: &str,
+        dest_list_id: &str,
+        before_card_id: Option<&str>,
+    ) -> Result<(), String> {
         let conn = self.conn()?;
-        let max_pos: i32 = conn
-            .query_row(
-                "SELECT COALESCE(MAX(position), 0) FROM task_cards WHERE list_id = ?1",
-                params![dest_list_id],
-                |r| r.get(0),
+        let mut stmt = conn
+            .prepare("SELECT id FROM task_cards WHERE list_id = ?1 ORDER BY position ASC")
+            .map_err(|e| format!("Gagal baca urutan kartu: {e}"))?;
+        let mut ids: Vec<String> = stmt
+            .query_map(params![dest_list_id], |r| r.get::<_, String>(0))
+            .map_err(|e| format!("Gagal map urutan kartu: {e}"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("Gagal parse urutan kartu: {e}"))?;
+
+        ids.retain(|id| id != card_id);
+
+        if let Some(target_id) = before_card_id {
+            if let Some(pos_idx) = ids.iter().position(|id| id == target_id) {
+                ids.insert(pos_idx, card_id.to_string());
+            } else {
+                ids.push(card_id.to_string());
+            }
+        } else {
+            ids.push(card_id.to_string());
+        }
+
+        for (i, id) in ids.iter().enumerate() {
+            conn.execute(
+                "UPDATE task_cards SET list_id = ?1, position = ?2 WHERE id = ?3",
+                params![dest_list_id, ((i + 1) * 1000) as i32, id],
             )
-            .unwrap_or(0);
-        conn.execute(
-            "UPDATE task_cards SET list_id = ?1, position = ?2 WHERE id = ?3",
-            params![dest_list_id, max_pos + 1000, card_id],
-        )
-        .map_err(|e| format!("Gagal memindahkan kartu: {e}"))?;
+            .map_err(|e| format!("Gagal simpan posisi kartu: {e}"))?;
+        }
         Ok(())
     }
 

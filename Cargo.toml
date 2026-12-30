@@ -5,7 +5,7 @@ edition = "2021"
 description = "Aplikasi desktop operasional tim & Kanban (Pure Rust + Iced + SQLite lokal, siap migrasi ke Supabase & Google Drive)"
 
 [dependencies]
-iced = { version = "0.13", features = ["advanced"] }
+iced = { version = "0.13", features = ["advanced", "image"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 chrono = { version = "0.4", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
