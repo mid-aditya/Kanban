@@ -1,5 +1,41 @@
-use iced::widget::{button, container, pick_list, text_input};
-use iced::{Background, Border, Color, Shadow, Theme, Vector};
+use iced::font::{Family, Stretch, Style, Weight};
+use iced::overlay::menu;
+use iced::widget::{button, checkbox, container, pick_list, rule, scrollable, text_input};
+use iced::{Background, Border, Color, Font, Shadow, Theme, Vector};
+
+pub const FONT_SEMIBOLD: Font = Font {
+    family: Family::SansSerif,
+    weight: Weight::Semibold,
+    stretch: Stretch::Normal,
+    style: Style::Normal,
+};
+
+pub const FONT_BOLD: Font = Font {
+    family: Family::SansSerif,
+    weight: Weight::Bold,
+    stretch: Stretch::Normal,
+    style: Style::Normal,
+};
+
+pub const FONT_MONO: Font = Font::MONOSPACE;
+
+pub fn indonesian_month_name(month: u32) -> &'static str {
+    match month {
+        1 => "Januari",
+        2 => "Februari",
+        3 => "Maret",
+        4 => "April",
+        5 => "Mei",
+        6 => "Juni",
+        7 => "Juli",
+        8 => "Agustus",
+        9 => "September",
+        10 => "Oktober",
+        11 => "November",
+        12 => "Desember",
+        _ => "Bulan",
+    }
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct Palette {
@@ -152,10 +188,44 @@ pub fn modal_card_style(p: Palette) -> ContainerStyleFn {
             radius: 12.0.into(),
         },
         shadow: Shadow {
-            color: Color::from_rgba(0.0, 0.0, 0.0, 0.25),
+            color: Color::from_rgba(0.0, 0.0, 0.0, 0.22),
             offset: Vector::new(0.0, 8.0),
             blur_radius: 24.0,
         },
+    })
+}
+
+pub fn calendar_cell_style(
+    p: Palette,
+    in_month: bool,
+    is_today: bool,
+    is_holiday: bool,
+) -> ContainerStyleFn {
+    Box::new(move |_| {
+        let bg = if !in_month {
+            p.recessed
+        } else if is_holiday {
+            Color { a: 0.45, ..p.danger_bg }
+        } else {
+            p.surface
+        };
+        let border_col = if is_today {
+            p.terracotta
+        } else if is_holiday && in_month {
+            Color { a: 0.45, ..p.danger }
+        } else {
+            p.border_subtle
+        };
+        container::Style {
+            background: Some(Background::Color(bg)),
+            text_color: Some(if in_month { p.ink } else { p.ink_muted }),
+            border: Border {
+                color: border_col,
+                width: if is_today { 2.0 } else { 1.0 },
+                radius: 8.0.into(),
+            },
+            ..Default::default()
+        }
     })
 }
 
@@ -262,7 +332,8 @@ pub fn olive_btn(p: Palette) -> ButtonStyleFn {
     Box::new(move |_, status| {
         let bg = match status {
             button::Status::Disabled => p.border_subtle,
-            _ => p.olive,
+            button::Status::Hovered | button::Status::Pressed => Color { a: 0.88, ..p.olive },
+            button::Status::Active => p.olive,
         };
         button::Style {
             background: Some(Background::Color(bg)),
@@ -283,11 +354,15 @@ pub fn outline_btn(p: Palette) -> ButtonStyleFn {
             button::Status::Hovered | button::Status::Pressed => p.recessed,
             _ => p.surface,
         };
+        let border_col = match status {
+            button::Status::Hovered | button::Status::Pressed => p.border_strong,
+            _ => p.border_subtle,
+        };
         button::Style {
             background: Some(Background::Color(bg)),
             text_color: p.ink,
             border: Border {
-                color: p.border_strong,
+                color: border_col,
                 width: 1.0,
                 radius: 8.0.into(),
             },
@@ -342,29 +417,6 @@ pub fn nav_btn(p: Palette, active: bool) -> ButtonStyleFn {
     })
 }
 
-pub fn card_tile_btn(p: Palette, selected: bool) -> ButtonStyleFn {
-    Box::new(move |_, status| {
-        let border_col = if selected {
-            p.terracotta
-        } else {
-            match status {
-                button::Status::Hovered | button::Status::Pressed => p.terracotta,
-                _ => p.border_subtle,
-            }
-        };
-        button::Style {
-            background: Some(Background::Color(p.surface)),
-            text_color: p.ink,
-            border: Border {
-                color: border_col,
-                width: if selected { 2.0 } else { 1.0 },
-                radius: 8.0.into(),
-            },
-            ..Default::default()
-        }
-    })
-}
-
 pub fn studio_input(p: Palette) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
     move |_, status| {
         let border_col = match status {
@@ -389,22 +441,110 @@ pub fn studio_input(p: Palette) -> impl Fn(&Theme, text_input::Status) -> text_i
 
 pub fn studio_pick_list(p: Palette) -> impl Fn(&Theme, pick_list::Status) -> pick_list::Style {
     move |_, status| {
-        let border_col = match status {
-            pick_list::Status::Opened => p.terracotta,
-            pick_list::Status::Hovered => p.border_strong,
-            pick_list::Status::Active => p.border_subtle,
+        let (bg, border_col) = match status {
+            pick_list::Status::Opened => (p.recessed, p.terracotta),
+            pick_list::Status::Hovered => (p.recessed, p.border_strong),
+            pick_list::Status::Active => (p.surface, p.border_subtle),
         };
         pick_list::Style {
             text_color: p.ink,
             placeholder_color: p.ink_muted,
             handle_color: p.ink_muted,
-            background: Background::Color(p.surface),
+            background: Background::Color(bg),
             border: Border {
                 color: border_col,
                 width: 1.0,
                 radius: 8.0.into(),
             },
         }
+    }
+}
+
+/// Styling popup menu untuk semua dropdown (`pick_list`) agar selaras Tactile Studio di mode terang & gelap.
+pub fn studio_menu(p: Palette) -> impl Fn(&Theme) -> menu::Style {
+    move |_| menu::Style {
+        background: Background::Color(p.surface),
+        border: Border {
+            color: p.border_strong,
+            width: 1.0,
+            radius: 8.0.into(),
+        },
+        text_color: p.ink,
+        selected_text_color: p.terracotta_ink,
+        selected_background: Background::Color(p.terracotta),
+    }
+}
+
+/// Styling scrollbar agar tipis, tenang, dan konsisten di mode terang & gelap.
+pub fn studio_scrollable(p: Palette) -> impl Fn(&Theme, scrollable::Status) -> scrollable::Style {
+    move |_, status| {
+        let scroller_color = match status {
+            scrollable::Status::Dragged { .. } => p.terracotta,
+            scrollable::Status::Hovered { .. } => p.border_strong,
+            scrollable::Status::Active => p.border_subtle,
+        };
+        let rail = scrollable::Rail {
+            background: Some(Background::Color(Color::TRANSPARENT)),
+            border: Border {
+                color: Color::TRANSPARENT,
+                width: 0.0,
+                radius: 4.0.into(),
+            },
+            scroller: scrollable::Scroller {
+                color: scroller_color,
+                border: Border {
+                    color: Color::TRANSPARENT,
+                    width: 0.0,
+                    radius: 4.0.into(),
+                },
+            },
+        };
+        scrollable::Style {
+            container: container::Style::default(),
+            vertical_rail: rail,
+            horizontal_rail: rail,
+            gap: None,
+        }
+    }
+}
+
+/// Styling checkbox agar warna centang memakai olive dan border tegas.
+pub fn studio_checkbox(p: Palette) -> impl Fn(&Theme, checkbox::Status) -> checkbox::Style {
+    move |_, status| {
+        let is_checked = matches!(
+            status,
+            checkbox::Status::Active { is_checked: true }
+                | checkbox::Status::Hovered { is_checked: true }
+                | checkbox::Status::Disabled { is_checked: true }
+        );
+        let is_hovered = matches!(status, checkbox::Status::Hovered { .. });
+
+        checkbox::Style {
+            background: Background::Color(if is_checked { p.olive } else { p.surface }),
+            icon_color: p.olive_ink,
+            border: Border {
+                color: if is_checked {
+                    p.olive
+                } else if is_hovered {
+                    p.terracotta
+                } else {
+                    p.border_strong
+                },
+                width: 1.5,
+                radius: 5.0.into(),
+            },
+            text_color: Some(if is_checked { p.ink_muted } else { p.ink }),
+        }
+    }
+}
+
+/// Garis pemisah tipis 1px.
+pub fn studio_rule(p: Palette) -> impl Fn(&Theme) -> rule::Style {
+    move |_| rule::Style {
+        color: p.border_subtle,
+        width: 1,
+        radius: 0.0.into(),
+        fill_mode: rule::FillMode::Full,
     }
 }
 

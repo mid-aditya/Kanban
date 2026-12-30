@@ -118,6 +118,8 @@ pub enum Message {
 
     CalendarPrevMonth,
     CalendarNextMonth,
+    CalendarToday,
+    QuickSetCardDue(Option<i64>),
 
     // Attendance
     AttendanceModeChanged(WorkMode),
@@ -132,6 +134,8 @@ pub enum Message {
     LeaveProjectChanged(ProjectOption),
     LeaveStartChanged(String),
     LeaveEndChanged(String),
+    BumpLeaveStart(i64),
+    BumpLeaveEnd(i64),
     LeaveReasonChanged(String),
     SubmitLeaveRequest,
     DecideLeave(String, ApprovalStatus),
@@ -141,6 +145,7 @@ pub enum Message {
     ReimburseProjectChanged(ProjectOption),
     ReimburseAmountChanged(String),
     ReimburseDateChanged(String),
+    BumpReimburseDate(i64),
     ReimburseDescChanged(String),
     ReimburseReceiptChanged(String),
     SubmitReimburse,
@@ -903,6 +908,19 @@ impl KanbanApp {
                     self.cal_month += 1;
                 }
             }
+            Message::CalendarToday => {
+                let today = Local::now().date_naive();
+                self.cal_year = today.year();
+                self.cal_month = today.month();
+            }
+            Message::QuickSetCardDue(offset_days) => {
+                self.edit_due = match offset_days {
+                    Some(d) => (Local::now().date_naive() + chrono::Duration::days(d))
+                        .format("%Y-%m-%d")
+                        .to_string(),
+                    None => String::new(),
+                };
+            }
 
             // Attendance
             Message::AttendanceModeChanged(m) => self.att_mode = m,
@@ -969,6 +987,23 @@ impl KanbanApp {
             }
             Message::LeaveStartChanged(v) => self.leave_start = v,
             Message::LeaveEndChanged(v) => self.leave_end = v,
+            Message::BumpLeaveStart(delta) => {
+                let base = NaiveDate::parse_from_str(self.leave_start.trim(), "%Y-%m-%d")
+                    .unwrap_or_else(|_| Local::now().date_naive());
+                let next = base + chrono::Duration::days(delta);
+                self.leave_start = next.format("%Y-%m-%d").to_string();
+                if let Ok(end) = NaiveDate::parse_from_str(self.leave_end.trim(), "%Y-%m-%d") {
+                    if end < next {
+                        self.leave_end = self.leave_start.clone();
+                    }
+                }
+            }
+            Message::BumpLeaveEnd(delta) => {
+                let base = NaiveDate::parse_from_str(self.leave_end.trim(), "%Y-%m-%d")
+                    .unwrap_or_else(|_| Local::now().date_naive());
+                let next = base + chrono::Duration::days(delta);
+                self.leave_end = next.format("%Y-%m-%d").to_string();
+            }
             Message::LeaveReasonChanged(v) => self.leave_reason = v,
             Message::SubmitLeaveRequest => {
                 let start = match NaiveDate::parse_from_str(self.leave_start.trim(), "%Y-%m-%d") {
@@ -1041,6 +1076,13 @@ impl KanbanApp {
             }
             Message::ReimburseAmountChanged(v) => self.rb_amount = v,
             Message::ReimburseDateChanged(v) => self.rb_date = v,
+            Message::BumpReimburseDate(delta) => {
+                let base = NaiveDate::parse_from_str(self.rb_date.trim(), "%Y-%m-%d")
+                    .unwrap_or_else(|_| Local::now().date_naive());
+                self.rb_date = (base + chrono::Duration::days(delta))
+                    .format("%Y-%m-%d")
+                    .to_string();
+            }
             Message::ReimburseDescChanged(v) => self.rb_desc = v,
             Message::ReimburseReceiptChanged(v) => self.rb_receipt = v,
             Message::SubmitReimburse => {
@@ -1278,7 +1320,7 @@ impl KanbanApp {
                 .width(Length::Fixed(32.0))
                 .height(Length::Fixed(32.0)),
             column![
-                text("KANBAN STUDIO").size(13).color(p.ink),
+                text("KANBAN STUDIO").size(13).font(theme::FONT_BOLD).color(p.ink),
                 text(self.config.mode_label()).size(11).color(p.ink_muted),
             ]
             .spacing(1),
@@ -1313,7 +1355,8 @@ impl KanbanApp {
                 pick_list(user_options, selected_opt, Message::SelectCurrentUser)
                     .padding([6, 10])
                     .text_size(13)
-                    .style(theme::studio_pick_list(p)),
+                    .style(theme::studio_pick_list(p))
+                    .menu_style(theme::studio_menu(p)),
             )
             .push(
                 button(text(if self.dark_mode { "Mode Terang" } else { "Mode Gelap" }).size(12))
@@ -1404,7 +1447,9 @@ impl KanbanApp {
 
         container(
             column![
-                scrollable(column![nav, proj_col].spacing(6)).height(Length::Fill),
+                scrollable(column![nav, proj_col].spacing(6))
+                    .height(Length::Fill)
+                    .style(theme::studio_scrollable(p)),
                 footer,
             ]
             .spacing(12)

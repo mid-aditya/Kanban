@@ -8,10 +8,11 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
     let header = container(
         row![
             column![
-                text("Rekap HRD Bulanan").size(22).color(p.ink),
+                text("Rekap HRD Bulanan").size(22).font(theme::FONT_BOLD).color(p.ink),
                 text(format!(
-                    "Periode {:02}/{}  |  Seluruh angka dihitung langsung dari data absensi, cuti (batas 12 hari/tahun), dan reimburse.",
-                    app.period_month, app.period_year
+                    "Periode {} {}  |  Seluruh angka dihitung langsung dari data absensi, cuti (batas 12 hari/tahun), dan reimburse.",
+                    theme::indonesian_month_name(app.period_month),
+                    app.period_year
                 ))
                 .size(12)
                 .color(p.ink_muted),
@@ -107,7 +108,12 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
         );
     }
 
-    column![header, scrollable(rows).height(Length::Fill)]
+    column![
+        header,
+        scrollable(rows)
+            .height(Length::Fill)
+            .style(theme::studio_scrollable(p)),
+    ]
         .spacing(12)
         .height(Length::Fill)
         .into()

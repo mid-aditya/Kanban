@@ -28,7 +28,7 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
     let header = container(
         row![
             column![
-                text("Pengajuan Cuti, WFH & Sakit").size(22).color(p.ink),
+                text("Pengajuan Cuti, WFH & Sakit").size(22).font(theme::FONT_BOLD).color(p.ink),
                 text("Persetujuan dilakukan oleh Bos, Manajemen, atau Penanggung Jawab (PIC) Project.")
                     .size(12)
                     .color(p.ink_muted),
@@ -86,7 +86,8 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
                     .padding(8)
                     .text_size(13)
                     .width(Length::Fill)
-                    .style(theme::studio_pick_list(p)),
+                    .style(theme::studio_pick_list(p))
+                    .menu_style(theme::studio_menu(p)),
                 ]
                 .spacing(4)
                 .width(Length::FillPortion(2)),
@@ -96,28 +97,51 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
                         .padding(8)
                         .text_size(13)
                         .width(Length::Fill)
-                        .style(theme::studio_pick_list(p)),
+                        .style(theme::studio_pick_list(p))
+                        .menu_style(theme::studio_menu(p)),
                 ]
                 .spacing(4)
                 .width(Length::FillPortion(3)),
                 column![
                     text("Tanggal Mulai").size(11).color(p.ink_muted),
-                    text_input("YYYY-MM-DD", &app.leave_start)
-                        .on_input(Message::LeaveStartChanged)
-                        .padding(8)
-                        .style(theme::studio_input(p)),
+                    row![
+                        button(text("-").size(12))
+                            .padding([7, 8])
+                            .style(theme::outline_btn(p))
+                            .on_press(Message::BumpLeaveStart(-1)),
+                        text_input("YYYY-MM-DD", &app.leave_start)
+                            .on_input(Message::LeaveStartChanged)
+                            .padding(8)
+                            .width(Length::Fixed(108.0))
+                            .style(theme::studio_input(p)),
+                        button(text("+").size(12))
+                            .padding([7, 8])
+                            .style(theme::outline_btn(p))
+                            .on_press(Message::BumpLeaveStart(1)),
+                    ]
+                    .spacing(4),
                 ]
-                .spacing(4)
-                .width(Length::Fixed(130.0)),
+                .spacing(4),
                 column![
                     text("Tanggal Selesai").size(11).color(p.ink_muted),
-                    text_input("YYYY-MM-DD", &app.leave_end)
-                        .on_input(Message::LeaveEndChanged)
-                        .padding(8)
-                        .style(theme::studio_input(p)),
+                    row![
+                        button(text("-").size(12))
+                            .padding([7, 8])
+                            .style(theme::outline_btn(p))
+                            .on_press(Message::BumpLeaveEnd(-1)),
+                        text_input("YYYY-MM-DD", &app.leave_end)
+                            .on_input(Message::LeaveEndChanged)
+                            .padding(8)
+                            .width(Length::Fixed(108.0))
+                            .style(theme::studio_input(p)),
+                        button(text("+").size(12))
+                            .padding([7, 8])
+                            .style(theme::outline_btn(p))
+                            .on_press(Message::BumpLeaveEnd(1)),
+                    ]
+                    .spacing(4),
                 ]
-                .spacing(4)
-                .width(Length::Fixed(130.0)),
+                .spacing(4),
             ]
             .spacing(8),
             text(format!("Estimasi durasi: {preview_days}"))
@@ -284,8 +308,15 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
         header,
         form,
         row![
-            scrollable(req_col).height(Length::Fill).width(Length::FillPortion(2)),
-            container(scrollable(hol_col).height(Length::Fill))
+            scrollable(req_col)
+                .height(Length::Fill)
+                .width(Length::FillPortion(2))
+                .style(theme::studio_scrollable(p)),
+            container(
+                scrollable(hol_col)
+                    .height(Length::Fill)
+                    .style(theme::studio_scrollable(p)),
+            )
                 .width(Length::Fixed(290.0))
                 .height(Length::Fill)
                 .padding(12)

@@ -1,11 +1,11 @@
 use chrono::{Datelike, Local, NaiveDate};
 use iced::widget::{
-    button, checkbox, column, container, mouse_area, pick_list, row, scrollable, text, text_input,
-    Space,
+    button, checkbox, column, container, mouse_area, pick_list, row, rule, scrollable, text,
+    text_input, Space,
 };
 use iced::{mouse, Alignment, Element, Length};
 
-use crate::domain::holidays::holiday_name;
+use crate::domain::holidays::{holiday_name, indonesian_holidays};
 use crate::domain::models::*;
 use crate::domain::rbac;
 use crate::ui::app::{BoardMode, KanbanApp, Message, UserOption};
@@ -34,7 +34,7 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
     // Header Bar
     let mut header = row![
         column![
-            text(&project.name).size(22).color(p.ink),
+            text(&project.name).size(22).font(theme::FONT_BOLD).color(p.ink),
             text(format!(
                 "PIC: {}  |  {} anggota  |  {}",
                 pic_name,
@@ -106,7 +106,8 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
                             .placeholder("Pilih PIC (Bos/Manajemen/PM)")
                             .padding(8)
                             .text_size(13)
-                            .style(theme::studio_pick_list(p)),
+                            .style(theme::studio_pick_list(p))
+                            .menu_style(theme::studio_menu(p)),
                         button(text("Simpan Project").size(13))
                             .padding([8, 14])
                             .style(theme::primary_btn(p))
@@ -195,7 +196,8 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
                 })
                 .padding([7, 10])
                 .text_size(12)
-                .style(theme::studio_pick_list(p)),
+                .style(theme::studio_pick_list(p))
+                .menu_style(theme::studio_menu(p)),
                 pick_list(
                     Priority::ALL.as_slice(),
                     Some(app.quick_card_priority),
@@ -203,7 +205,8 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
                 )
                 .padding([7, 10])
                 .text_size(12)
-                .style(theme::studio_pick_list(p)),
+                .style(theme::studio_pick_list(p))
+                .menu_style(theme::studio_menu(p)),
                 button(text("+ Tambah Kartu").size(12))
                     .padding([7, 14])
                     .style(theme::primary_btn(p))
@@ -292,9 +295,9 @@ fn view_kanban_columns<'a>(
         };
 
         let mut col_header = row![
-            text(&list.title).size(14).color(p.ink),
+            text(&list.title).size(14).font(theme::FONT_SEMIBOLD).color(p.ink),
             Space::with_width(Length::Fill),
-            container(text(wip_text).size(11).color(if over_wip {
+            container(text(wip_text).size(11).font(theme::FONT_MONO).color(if over_wip {
                 p.terracotta_ink
             } else {
                 p.ink_muted
@@ -510,7 +513,11 @@ fn view_kanban_columns<'a>(
             }
         }
 
-        let col_box = container(scrollable(card_col).height(Length::Fill))
+        let col_box = container(
+            scrollable(card_col)
+                .height(Length::Fill)
+                .style(theme::studio_scrollable(p)),
+        )
             .width(Length::Fixed(290.0))
             .height(Length::Fill)
             .padding(10)
@@ -535,6 +542,7 @@ fn view_kanban_columns<'a>(
     )
     .height(Length::Fill)
     .width(Length::Fill)
+    .style(theme::studio_scrollable(p))
     .into()
 }
 
@@ -629,7 +637,11 @@ fn view_table<'a>(
         }
     }
 
-    scrollable(rows).height(Length::Fill).width(Length::Fill).into()
+    scrollable(rows)
+        .height(Length::Fill)
+        .width(Length::Fill)
+        .style(theme::studio_scrollable(p))
+        .into()
 }
 
 fn view_calendar<'a>(
@@ -637,46 +649,72 @@ fn view_calendar<'a>(
     p: Palette,
     filtered_cards: &[&'a TaskCard],
 ) -> Element<'a, Message> {
-    let first = NaiveDate::from_ymd_opt(app.cal_year, app.cal_month, 1)
-        .unwrap_or_else(|| Local::now().date_naive());
+    let today = Local::now().date_naive();
+    let first = NaiveDate::from_ymd_opt(app.cal_year, app.cal_month, 1).unwrap_or(today);
     let start_offset = first.weekday().num_days_from_monday() as i64;
     let grid_start = first - chrono::Duration::days(start_offset);
 
-    let month_header = row![
-        text(format!("Kalender Tenggat & Tanggal Merah: {:02}/{}", app.cal_month, app.cal_year))
-            .size(15)
-            .color(p.ink),
-        Space::with_width(Length::Fill),
-        button(text("< Bulan Sebelumnya").size(12))
-            .padding([6, 10])
-            .style(theme::outline_btn(p))
-            .on_press(Message::CalendarPrevMonth),
-        button(text("Bulan Berikutnya >").size(12))
-            .padding([6, 10])
-            .style(theme::outline_btn(p))
-            .on_press(Message::CalendarNextMonth),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center);
+    let month_title = format!(
+        "{} {}",
+        theme::indonesian_month_name(app.cal_month),
+        app.cal_year
+    );
 
-    let day_headers = row![
-        text("Sen").size(11).color(p.ink_muted).width(Length::Fill),
-        text("Sel").size(11).color(p.ink_muted).width(Length::Fill),
-        text("Rab").size(11).color(p.ink_muted).width(Length::Fill),
-        text("Kam").size(11).color(p.ink_muted).width(Length::Fill),
-        text("Jum").size(11).color(p.ink_muted).width(Length::Fill),
-        text("Sab").size(11).color(p.danger).width(Length::Fill),
-        text("Min").size(11).color(p.danger).width(Length::Fill),
-    ]
-    .spacing(6);
+    let month_header = container(
+        row![
+            column![
+                text(month_title).size(18).font(theme::FONT_BOLD).color(p.ink),
+                text("Tenggat kartu proyek dan tanggal merah nasional Indonesia")
+                    .size(11)
+                    .color(p.ink_muted),
+            ]
+            .spacing(2),
+            Space::with_width(Length::Fill),
+            button(text("< Sebelumnya").size(12))
+                .padding([6, 10])
+                .style(theme::outline_btn(p))
+                .on_press(Message::CalendarPrevMonth),
+            button(text("Hari Ini").size(12))
+                .padding([6, 12])
+                .style(theme::ink_btn(p))
+                .on_press(Message::CalendarToday),
+            button(text("Berikutnya >").size(12))
+                .padding([6, 10])
+                .style(theme::outline_btn(p))
+                .on_press(Message::CalendarNextMonth),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center),
+    )
+    .width(Length::Fill)
+    .padding([10, 14])
+    .style(theme::surface_style(p, 10.0));
+
+    let day_headers = container(
+        row![
+            text("SENIN").size(10).font(theme::FONT_SEMIBOLD).color(p.ink_muted).width(Length::Fill),
+            text("SELASA").size(10).font(theme::FONT_SEMIBOLD).color(p.ink_muted).width(Length::Fill),
+            text("RABU").size(10).font(theme::FONT_SEMIBOLD).color(p.ink_muted).width(Length::Fill),
+            text("KAMIS").size(10).font(theme::FONT_SEMIBOLD).color(p.ink_muted).width(Length::Fill),
+            text("JUMAT").size(10).font(theme::FONT_SEMIBOLD).color(p.ink_muted).width(Length::Fill),
+            text("SABTU").size(10).font(theme::FONT_SEMIBOLD).color(p.danger).width(Length::Fill),
+            text("MINGGU").size(10).font(theme::FONT_SEMIBOLD).color(p.danger).width(Length::Fill),
+        ]
+        .spacing(6),
+    )
+    .width(Length::Fill)
+    .padding([8, 10])
+    .style(theme::recessed_style(p, 8.0));
 
     let mut weeks = column![month_header, day_headers].spacing(6);
 
-    for w in 0..5 {
+    // 6 baris penuh agar bulan 31 hari yang mulai Sabtu/Minggu tidak terpotong
+    for w in 0..6 {
         let mut week_row = row![].spacing(6);
         for d in 0..7 {
             let day = grid_start + chrono::Duration::days(w * 7 + d);
             let in_month = day.month() == app.cal_month;
+            let is_today = day == today;
             let hol = holiday_name(day);
             let day_cards: Vec<&TaskCard> = filtered_cards
                 .iter()
@@ -684,48 +722,184 @@ fn view_calendar<'a>(
                 .filter(|c| c.due_date == Some(day))
                 .collect();
 
-            let mut cell = column![
+            let day_num_widget: Element<'_, Message> = if is_today {
+                container(
+                    text(format!("{}", day.day()))
+                        .size(11)
+                        .font(theme::FONT_BOLD)
+                        .color(p.terracotta_ink),
+                )
+                .padding([2, 7])
+                .style(theme::badge_style(p.terracotta, p.terracotta_ink, p.terracotta))
+                .into()
+            } else {
                 text(format!("{}", day.day()))
                     .size(12)
+                    .font(if in_month { theme::FONT_SEMIBOLD } else { iced::Font::DEFAULT })
                     .color(if hol.is_some() || d >= 5 {
                         p.danger
                     } else if in_month {
                         p.ink
                     } else {
                         p.ink_muted
-                    }),
-            ]
-            .spacing(3);
+                    })
+                    .into()
+            };
+
+            let mut day_head = row![day_num_widget, Space::with_width(Length::Fill)].align_y(Alignment::Center);
+            if !day_cards.is_empty() {
+                day_head = day_head.push(
+                    text(format!("{} kartu", day_cards.len()))
+                        .size(10)
+                        .font(theme::FONT_MONO)
+                        .color(p.ink_muted),
+                );
+            }
+
+            let mut cell = column![day_head].spacing(4);
 
             if let Some(hname) = hol {
-                cell = cell.push(text(hname).size(10).color(p.danger));
-            }
-            for c in day_cards {
                 cell = cell.push(
-                    button(text(&c.title).size(10))
+                    container(text(hname).size(10).color(p.danger))
                         .width(Length::Fill)
-                        .padding([3, 5])
-                        .style(theme::outline_btn(p))
-                        .on_press(Message::OpenCard(c.id.clone())),
+                        .padding([2, 5])
+                        .style(theme::badge_style(p.danger_bg, p.danger, p.danger)),
+                );
+            }
+            for c in day_cards.iter().take(3) {
+                cell = cell.push(
+                    button(
+                        text(if c.is_completed {
+                            format!("[OK] {}", c.title)
+                        } else {
+                            c.title.clone()
+                        })
+                        .size(10),
+                    )
+                    .width(Length::Fill)
+                    .padding([3, 6])
+                    .style(if c.is_completed {
+                        theme::olive_btn(p)
+                    } else if c.priority == Priority::Urgent || c.priority == Priority::High {
+                        theme::primary_btn(p)
+                    } else {
+                        theme::outline_btn(p)
+                    })
+                    .on_press(Message::OpenCard(c.id.clone())),
+                );
+            }
+            if day_cards.len() > 3 {
+                cell = cell.push(
+                    text(format!("+{} kartu lagi", day_cards.len() - 3))
+                        .size(10)
+                        .color(p.ink_muted),
                 );
             }
 
             week_row = week_row.push(
                 container(cell)
                     .width(Length::Fill)
-                    .height(Length::Fixed(104.0))
-                    .padding(6)
-                    .style(if in_month {
-                        theme::surface_style(p, 8.0)
-                    } else {
-                        theme::recessed_style(p, 8.0)
-                    }),
+                    .height(Length::Fixed(108.0))
+                    .padding(7)
+                    .style(theme::calendar_cell_style(p, in_month, is_today, hol.is_some())),
             );
         }
         weeks = weeks.push(week_row);
     }
 
-    scrollable(weeks).height(Length::Fill).width(Length::Fill).into()
+    // Panel kanan: Tanggal merah bulan ini + Kartu tanpa tenggat
+    let month_holidays: Vec<_> = indonesian_holidays(app.cal_year)
+        .into_iter()
+        .filter(|h| h.date.month() == app.cal_month)
+        .collect();
+    let undated: Vec<&TaskCard> = filtered_cards
+        .iter()
+        .copied()
+        .filter(|c| c.due_date.is_none())
+        .collect();
+
+    let mut side = column![
+        text("Libur Nasional Bulan Ini")
+            .size(13)
+            .font(theme::FONT_SEMIBOLD)
+            .color(p.ink),
+    ]
+    .spacing(6);
+
+    if month_holidays.is_empty() {
+        side = side.push(text("Tidak ada tanggal merah bulan ini.").size(11).color(p.ink_muted));
+    } else {
+        for h in month_holidays {
+            side = side.push(
+                container(
+                    row![
+                        text(h.date.format("%d %b").to_string())
+                            .size(11)
+                            .font(theme::FONT_MONO)
+                            .color(p.danger)
+                            .width(Length::Fixed(48.0)),
+                        text(h.name).size(11).color(p.ink),
+                    ]
+                    .spacing(6),
+                )
+                .width(Length::Fill)
+                .padding([5, 8])
+                .style(theme::surface_style(p, 6.0)),
+            );
+        }
+    }
+
+    side = side
+        .push(rule::Rule::horizontal(1).style(theme::studio_rule(p)))
+        .push(
+            text(format!("Kartu Tanpa Tenggat ({})", undated.len()))
+                .size(13)
+                .font(theme::FONT_SEMIBOLD)
+                .color(p.ink),
+        );
+
+    if undated.is_empty() {
+        side = side.push(
+            text("Semua kartu sudah memiliki tanggal jatuh tempo.")
+                .size(11)
+                .color(p.ink_muted),
+        );
+    } else {
+        for c in undated {
+            side = side.push(
+                button(
+                    column![
+                        text(&c.title).size(12).color(p.ink),
+                        text(c.priority.label()).size(10).color(p.ink_muted),
+                    ]
+                    .spacing(2),
+                )
+                .width(Length::Fill)
+                .padding([7, 9])
+                .style(theme::outline_btn(p))
+                .on_press(Message::OpenCard(c.id.clone())),
+            );
+        }
+    }
+
+    row![
+        scrollable(weeks)
+            .height(Length::Fill)
+            .width(Length::Fill)
+            .style(theme::studio_scrollable(p)),
+        container(
+            scrollable(side)
+                .height(Length::Fill)
+                .style(theme::studio_scrollable(p)),
+        )
+        .width(Length::Fixed(248.0))
+        .height(Length::Fill)
+        .padding(12)
+        .style(theme::recessed_style(p, 10.0)),
+    ]
+    .spacing(12)
+    .height(Length::Fill)
+    .into()
 }
 
 fn view_card_detail<'a>(
@@ -754,7 +928,7 @@ fn view_card_detail<'a>(
 
     let mut content = column![
         row![
-            text("Detail Kartu").size(16).color(p.ink),
+            text("Detail Kartu").size(16).font(theme::FONT_BOLD).color(p.ink),
             Space::with_width(Length::Fill),
             button(text("Tutup").size(12))
                 .padding([5, 10])
@@ -762,6 +936,7 @@ fn view_card_detail<'a>(
                 .on_press(Message::CloseCard),
         ]
         .align_y(Alignment::Center),
+        rule::Rule::horizontal(1).style(theme::studio_rule(p)),
         text("Judul").size(11).color(p.ink_muted),
         text_input("Judul kartu", &app.edit_title)
             .on_input(Message::EditCardTitle)
@@ -782,7 +957,9 @@ fn view_card_detail<'a>(
                 )
                 .padding(7)
                 .text_size(12)
-                .style(theme::studio_pick_list(p)),
+                .width(Length::Fill)
+                .style(theme::studio_pick_list(p))
+                .menu_style(theme::studio_menu(p)),
             ]
             .spacing(4)
             .width(Length::Fill),
@@ -797,12 +974,38 @@ fn view_card_detail<'a>(
             .width(Length::Fill),
         ]
         .spacing(8),
+        row![
+            text("Atur cepat:").size(10).color(p.ink_muted),
+            button(text("Hari ini").size(10))
+                .padding([3, 7])
+                .style(theme::outline_btn(p))
+                .on_press(Message::QuickSetCardDue(Some(0))),
+            button(text("+1 hr").size(10))
+                .padding([3, 7])
+                .style(theme::outline_btn(p))
+                .on_press(Message::QuickSetCardDue(Some(1))),
+            button(text("+3 hr").size(10))
+                .padding([3, 7])
+                .style(theme::outline_btn(p))
+                .on_press(Message::QuickSetCardDue(Some(3))),
+            button(text("+7 hr").size(10))
+                .padding([3, 7])
+                .style(theme::outline_btn(p))
+                .on_press(Message::QuickSetCardDue(Some(7))),
+            button(text("Hapus").size(10))
+                .padding([3, 7])
+                .style(theme::outline_btn(p))
+                .on_press(Message::QuickSetCardDue(None)),
+        ]
+        .spacing(4)
+        .align_y(Alignment::Center),
         text("Penanggung Jawab Kartu").size(11).color(p.ink_muted),
         pick_list(assignee_options, selected_assignee, Message::EditCardAssignee)
             .padding(7)
             .text_size(12)
             .width(Length::Fill)
-            .style(theme::studio_pick_list(p)),
+            .style(theme::studio_pick_list(p))
+            .menu_style(theme::studio_menu(p)),
         row![
             column![
                 text("Label").size(11).color(p.ink_muted),
@@ -868,6 +1071,7 @@ fn view_card_detail<'a>(
             row![
                 checkbox(&item.title, item.is_done)
                     .text_size(12)
+                    .style(theme::studio_checkbox(p))
                     .on_toggle(move |v| Message::ToggleChecklistItem(item_id.clone(), v)),
                 Space::with_width(Length::Fill),
                 button(text("x").size(11))
@@ -943,7 +1147,11 @@ fn view_card_detail<'a>(
         .spacing(6),
     );
 
-    container(scrollable(content).height(Length::Fill))
+    container(
+        scrollable(content)
+            .height(Length::Fill)
+            .style(theme::studio_scrollable(p)),
+    )
         .width(Length::Fixed(370.0))
         .height(Length::Fill)
         .padding(14)

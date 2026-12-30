@@ -19,16 +19,21 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
     let today_records: Vec<_> = app.attendance.iter().filter(|a| a.date == today).collect();
     let holiday_today = holiday_name(today);
 
+    let period_label = format!(
+        "{} {}",
+        theme::indonesian_month_name(app.period_month),
+        app.period_year
+    );
+
     // Header
     let header = container(
         row![
             column![
-                text("Absensi Harian Tim").size(22).color(p.ink),
+                text("Absensi Harian Tim").size(22).font(theme::FONT_BOLD).color(p.ink),
                 text(format!(
-                    "Hari ini: {}  |  Periode rekap: {:02}/{}",
-                    today.format("%Y-%m-%d"),
-                    app.period_month,
-                    app.period_year
+                    "Hari ini: {}  |  Periode rekap: {}",
+                    today.format("%d %b %Y"),
+                    period_label
                 ))
                 .size(12)
                 .color(p.ink_muted),
@@ -116,7 +121,8 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
                 )
                 .padding([8, 12])
                 .text_size(13)
-                .style(theme::studio_pick_list(p)),
+                .style(theme::studio_pick_list(p))
+                .menu_style(theme::studio_menu(p)),
                 text_input("Rencana kerja hari ini (opsional)...", &app.att_note)
                     .on_input(Message::AttendanceNoteChanged)
                     .on_submit(Message::SubmitCheckIn)
@@ -261,7 +267,8 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
             ]
             .spacing(14),
         )
-        .height(Length::Fill),
+        .height(Length::Fill)
+        .style(theme::studio_scrollable(p)),
     ]
     .spacing(12)
     .height(Length::Fill)

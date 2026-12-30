@@ -12,10 +12,11 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
     let header = container(
         row![
             column![
-                text("Dashboard KPI Tim & Project").size(22).color(p.ink),
+                text("Dashboard KPI Tim & Project").size(22).font(theme::FONT_BOLD).color(p.ink),
                 text(format!(
-                    "Periode {:02}/{}  |  Metrik dihitung langsung dari progres kartu tugas, ketepatan tenggat, batas WIP, dan kehadiran.",
-                    app.period_month, app.period_year
+                    "Periode {} {}  |  Metrik dihitung langsung dari progres kartu tugas, ketepatan tenggat, batas WIP, dan kehadiran.",
+                    theme::indonesian_month_name(app.period_month),
+                    app.period_year
                 ))
                 .size(12)
                 .color(p.ink_muted),
@@ -157,7 +158,9 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
 
     column![
         header,
-        scrollable(column![proj_section, mem_col].spacing(18)).height(Length::Fill),
+        scrollable(column![proj_section, mem_col].spacing(18))
+            .height(Length::Fill)
+            .style(theme::studio_scrollable(p)),
     ]
     .spacing(12)
     .height(Length::Fill)

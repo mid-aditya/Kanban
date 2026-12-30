@@ -31,7 +31,7 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
     let header = container(
         row![
             column![
-                text("Pengajuan & Persetujuan Reimburse").size(22).color(p.ink),
+                text("Pengajuan & Persetujuan Reimburse").size(22).font(theme::FONT_BOLD).color(p.ink),
                 text("Simpan bukti nota di Google Drive, tempel tautannya di sini untuk diverifikasi.")
                     .size(12)
                     .color(p.ink_muted),
@@ -78,7 +78,8 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
                     .padding(8)
                     .text_size(13)
                     .width(Length::Fill)
-                    .style(theme::studio_pick_list(p)),
+                    .style(theme::studio_pick_list(p))
+                    .menu_style(theme::studio_menu(p)),
                 ]
                 .spacing(4)
                 .width(Length::FillPortion(2)),
@@ -88,7 +89,8 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
                         .padding(8)
                         .text_size(13)
                         .width(Length::Fill)
-                        .style(theme::studio_pick_list(p)),
+                        .style(theme::studio_pick_list(p))
+                        .menu_style(theme::studio_menu(p)),
                 ]
                 .spacing(4)
                 .width(Length::FillPortion(2)),
@@ -103,13 +105,24 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
                 .width(Length::Fixed(140.0)),
                 column![
                     text("Tanggal Nota").size(11).color(p.ink_muted),
-                    text_input("YYYY-MM-DD", &app.rb_date)
-                        .on_input(Message::ReimburseDateChanged)
-                        .padding(8)
-                        .style(theme::studio_input(p)),
+                    row![
+                        button(text("-").size(12))
+                            .padding([7, 8])
+                            .style(theme::outline_btn(p))
+                            .on_press(Message::BumpReimburseDate(-1)),
+                        text_input("YYYY-MM-DD", &app.rb_date)
+                            .on_input(Message::ReimburseDateChanged)
+                            .padding(8)
+                            .width(Length::Fixed(108.0))
+                            .style(theme::studio_input(p)),
+                        button(text("+").size(12))
+                            .padding([7, 8])
+                            .style(theme::outline_btn(p))
+                            .on_press(Message::BumpReimburseDate(1)),
+                    ]
+                    .spacing(4),
                 ]
-                .spacing(4)
-                .width(Length::Fixed(130.0)),
+                .spacing(4),
             ]
             .spacing(8),
             row![
@@ -224,7 +237,13 @@ pub fn view<'a>(app: &'a KanbanApp, p: Palette) -> Element<'a, Message> {
         }
     }
 
-    column![header, form, scrollable(list_col).height(Length::Fill)]
+    column![
+        header,
+        form,
+        scrollable(list_col)
+            .height(Length::Fill)
+            .style(theme::studio_scrollable(p)),
+    ]
         .spacing(12)
         .height(Length::Fill)
         .into()
