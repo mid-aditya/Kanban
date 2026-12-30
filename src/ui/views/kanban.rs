@@ -471,13 +471,13 @@ fn view_kanban_columns<'a>(
         cols = cols.push(col_box);
     }
 
-    scrollable(cols)
-        .direction(scrollable::Direction::Horizontal(
-            scrollable::Scrollbar::default(),
-        ))
-        .height(Length::Fill)
-        .width(Length::Fill)
-        .into()
+    scrollable::Scrollable::with_direction(
+        cols,
+        scrollable::Direction::Horizontal(scrollable::Scrollbar::default()),
+    )
+    .height(Length::Fill)
+    .width(Length::Fill)
+    .into()
 }
 
 fn view_table<'a>(

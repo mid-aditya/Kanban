@@ -195,12 +195,16 @@ fn ui_state_machine_exercises_all_six_modules_and_csv_export() {
     let _ = app.update(Message::ToggleDarkMode);
     assert!(!app.dark_mode);
 
-    // 2. Multi-view switcher: Kanban -> Table -> Calendar -> Kanban
+    // 2. Multi-view switcher: Kanban -> Table -> Calendar -> Kanban (render view tiap mode!)
+    let _ = app.view();
     let _ = app.update(Message::SetBoardMode(BoardMode::Table));
     assert_eq!(app.board_mode, BoardMode::Table);
+    let _ = app.view();
     let _ = app.update(Message::SetBoardMode(BoardMode::Calendar));
     assert_eq!(app.board_mode, BoardMode::Calendar);
+    let _ = app.view();
     let _ = app.update(Message::SetBoardMode(BoardMode::Kanban));
+    let _ = app.view();
 
     // 3. Create Project with Rizal (Manajemen) as PIC
     let _ = app.update(Message::ToggleNewProjectForm);
@@ -249,19 +253,21 @@ fn ui_state_machine_exercises_all_six_modules_and_csv_export() {
     let _ = app.update(Message::ExportHrdCsv);
     assert!(app.info_banner.as_deref().unwrap_or("").contains("rekap-hrd-"));
 
-    // 7. Navigate Attendance, Leave, Reimburse, KPI cleanly without panic
+    // 7. Navigate Attendance, Leave, Reimburse, KPI cleanly and render view tree for each
     for sec in [
         ActiveSection::Attendance,
         ActiveSection::Leave,
         ActiveSection::Reimburse,
+        ActiveSection::HrdRecap,
         ActiveSection::Kpi,
+        ActiveSection::Kanban,
     ] {
         let _ = app.update(Message::SwitchSection(sec));
         assert_eq!(app.section, sec);
+        let _ = app.view();
     }
 
-    // Build view tree in both light and dark modes (verifies zero layout panics)
-    let _ = app.view();
+    // Also render in dark mode across Kanban + KPI
     let _ = app.update(Message::ToggleDarkMode);
     let _ = app.view();
 
